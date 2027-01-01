@@ -41,8 +41,9 @@ test('recognizes a message that was in the target language all along', () => {
 test('links each post to its message, so it can be found again', () => {
   const link = 'https://discord.com/channels/1/2/345'
   const post = formatTranslations([{ language: 'en', text: 'one\ntwo' }], link)
-  assert.equal(post, `-# ↳ [Translation](${link})\n> one\n> two`)
+  assert.equal(post, `-# [↳](${link}) Translation\n> one\n> two`)
   assert.equal(translatedMessageId(post), '345')
+  assert.equal(translatedMessageId(`-# ↳ [Translation](${link})\n> from the first version`), '345')
   assert.equal(translatedMessageId('-# ↳ Translation\n> one'), null)
   assert.equal(translatedMessageId(`look: ${link}`), null)
 })

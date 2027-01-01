@@ -77,7 +77,7 @@ test('posts as the sender, silently and without pinging anyone', async () => {
   const { channel, sent } = fakeChannel()
   const message = messageIn(channel)
   await new TranslationPosts(client).of(message).show(english('hi @everyone'))
-  assert.equal(sent[0]?.content, `-# ↳ [Translation](${message.url})\n> hi @everyone`)
+  assert.equal(sent[0]?.content, `-# [↳](${message.url}) Translation\n> hi @everyone`)
   assert.equal(sent[0]?.username, 'Mika')
   assert.equal(sent[0]?.avatarURL, 'https://cdn.test/mika.png')
   assert.deepEqual(sent[0]?.allowedMentions, { parse: [] })

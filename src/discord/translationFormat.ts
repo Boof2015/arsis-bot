@@ -2,13 +2,14 @@ import { ENGLISH, nativeLanguageName } from '../translation/languages.js'
 import type { TranslatedText } from '../translation/conversation.js'
 
 const MESSAGE_LIMIT = 2_000
-const LINKED_LABEL = /^-# ↳ \[[^\]\n]+\]\(https:\/\/discord\.com\/channels\/\d+\/\d+\/(\d+)\)\n> /
+/** The link is on the arrow. The first posts had it on the label, and those still count. */
+const LINKED_LABEL = /^-# (?:↳ )?\[[^\]\n]+\]\(https:\/\/discord\.com\/channels\/\d+\/\d+\/(\d+)\)[^\n]*\n> /
 
 function shorten(text: string, limit: number): string {
   return text.length <= limit ? text : `${text.slice(0, limit - 1).trimEnd()}…`
 }
 
-/** A small label over quoted text. The link leads to the message it translates. */
+/** A small grey label over quoted text. Its arrow links to the message it translates. */
 export function formatTranslations(
   translations: readonly TranslatedText[],
   link?: string,
@@ -16,7 +17,7 @@ export function formatTranslations(
   const budget = Math.floor(MESSAGE_LIMIT / translations.length) - 1
   return translations.map(({ language, text }) => {
     const label = language === ENGLISH ? 'Translation' : nativeLanguageName(language)
-    const heading = `-# ↳ ${link ? `[${label}](${link})` : label}\n`
+    const heading = `-# ${link ? `[↳](${link})` : '↳'} ${label}\n`
     return heading + shorten(text.replace(/^/gm, '> '), budget - heading.length)
   }).join('\n')
 }
