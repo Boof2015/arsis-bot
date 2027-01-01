@@ -78,7 +78,11 @@ export class Interpreter {
       return
     }
     const language = await this.detector.detect(text)
-    if (!language || language === ENGLISH) return
+    if (!language) return
+    if (language === ENGLISH) {
+      console.info(`Left ${length} alone, ${sure}: it’s English.`)
+      return
+    }
     if (!SPOKEN_LANGUAGES.has(language)) {
       console.info(`Ignored ${length}, ${sure}: it reads like ${language}.`)
       return
