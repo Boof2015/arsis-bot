@@ -72,8 +72,13 @@ async function voiceText(
   voice: DiscordVoice | null,
 ): Promise<string> {
   if (!voice) return 'Voice translation isn’t set up on this bot. It needs `SPEECH_MODEL_URL`.'
-  if (interaction.options.getString('state', true) === 'off') {
-    return voice.leave(interaction.guild.id) ? 'I’ve left the voice channel.' : 'I’m not in a voice channel.'
+  const state = interaction.options.getString('state', true)
+  if (state === 'off') {
+    const auto = voice.autoChannelIn(interaction.guild)
+    if (auto) await voice.setAutoChannel(interaction.guild, null)
+    const left = voice.leave(interaction.guild.id)
+    if (auto) return `Voice translation is off, and I won’t join <#${auto.id}> on my own anymore.`
+    return left ? 'I’ve left the voice channel.' : 'I’m not in a voice channel.'
   }
   const channel = interaction.options.getChannel('channel', false, [ChannelType.GuildVoice])
     ?? interaction.member.voice.channel ?? interaction.channel
@@ -83,8 +88,23 @@ async function voiceText(
   if (missing.length > 0) {
     return `I need ${missing.map(([name]) => `**${name}**`).join(' and ')} in <#${channel.id}> first.`
   }
+  if (state === 'auto') {
+    await voice.setAutoChannel(interaction.guild, channel)
+    return `I’ll join <#${channel.id}> on my own whenever someone is in it, and leave when it’s empty.`
+  }
   await voice.join(channel)
   return `I’m translating <#${channel.id}> into English, in its chat. I leave when everyone else does.`
+}
+
+function voiceStatusLine(
+  interaction: ChatInputCommandInteraction<'cached'>,
+  voice: DiscordVoice | null,
+): string {
+  if (!voice) return '**Voice:** not set up'
+  const current = voice.channelIn(interaction.guild)
+  const auto = voice.autoChannelIn(interaction.guild)
+  return `**Voice:** ${current ? `translating <#${current.id}>` : 'not in a voice channel'}`
+    + (auto ? `, joins <#${auto.id}> on its own` : '')
 }
 
 function translationStatusLine(
@@ -109,7 +129,7 @@ async function statusText(
     `**Public Wiki searches:** ${pause.paused ? 'Paused' : 'Active'}`,
     ...library.status().map(wikiStatusLine),
     translationStatusLine(interaction, settings),
-    `**Voice:** ${voice ? voice.channelIn(interaction.guild) ?? 'not in a voice channel' : 'not set up'}`,
+    voiceStatusLine(interaction, voice),
     `**Bot started:** ${discordTimestamp(startedAt, 'R')}`,
   ]
   if (pause.paused) {

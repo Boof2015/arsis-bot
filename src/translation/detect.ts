@@ -6,7 +6,13 @@ import { wordsOf } from './protect.js'
 import { WorkQueue } from './queue.js'
 
 /** Laughter reads the same to everyone, so it isn't worth a translation. */
-const LAUGHTER = /^(?:k{2,}|(?:j[aeiou]){2,}j?|(?:wk){2,}w?|a*(?:h[aeiou]+){2,}h?|(?:rs){2,}|ㅋ+|ㅎ+|ㅠ+|w+|草+|哈+|ха(?:ха)+|5{3,}|mdr+|pt?dr+|lo+l+|lma+o+|lmfa+o+|x+d+)$/iu
+const LAUGHTER = new RegExp(`^(?:${[
+  // Typed.
+  'k{2,}|(?:j[aeiou]){2,}j?|(?:wk){2,}w?|(?:rs){2,}|ㅋ+|ㅎ+|ㅠ+|w+|草+|5{3,}|mdr+|pt?dr+|lo+l+|lma+o+|lmfa+o+|x+d+',
+  // Written out, which is also how the speech model spells it. Two kana alone can be a word: はは is "mother".
+  'a*(?:h[aeiou]+\\s?){2,}h?|哈+|ха(?:ха)+|(?:χ[αεο]){2,}|ه{2,}|[하헤히호흐]{2,}',
+  '[あアえエうウ][はハへヘふフ]{2,}[っッー]*|(?:[はハ]{3,}|[へヘ]{3,}|[ふフ]{3,}|[ひヒ]{3,})[っッー]*',
+].join('|')})$`, 'iu')
 
 const ARBITER_SYSTEM = 'You identify the language of short Discord chat messages, including internet slang, '
   + 'abbreviations and typos. Names, code and titles on their own count as English. '

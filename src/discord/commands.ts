@@ -104,9 +104,11 @@ function adminCommand() {
       .setDescription('Translate what people say in a voice channel, in its chat')
       .addStringOption((option) => option
         .setName('state')
-        .setDescription('On or off')
+        .setDescription('On or off now, or auto to join on my own whenever someone is in that channel')
         .setRequired(true)
-        .addChoices({ name: 'on', value: 'on' }, { name: 'off', value: 'off' }))
+        .addChoices(
+          { name: 'on', value: 'on' }, { name: 'off', value: 'off' }, { name: 'auto', value: 'auto' },
+        ))
       .addChannelOption((option) => option
         .setName('channel')
         .setDescription('The voice channel you’re in, unless you pick another')

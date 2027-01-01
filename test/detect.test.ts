@@ -59,3 +59,15 @@ test('English questions rarely need the model and are never called foreign witho
   for (const { query } of questions) assert.equal(await detector.detect(query), 'en', query)
   assert.ok(arbiter.requests.length < questions.length * 0.03)
 })
+
+test('skips laughter however it’s spelled, but not words that look like it', async () => {
+  const detector = new CascadeDetector(async () => ({ eld: ['de'], fasttext: 'de' }), {
+    complete: async () => { throw new Error('the model isn’t needed') },
+  })
+  for (const laugh of [
+    'Hahahaha!', 'Ha ha ha.', 'jajaja', 'kkkkk', 'ㅋㅋㅋ', 'ハハハハ!', 'はははは', 'あははは', 'アハハ', 'えへへ', 'ふふふ', '하하하', '哈哈哈', 'χαχαχα', 'ههههه',
+  ]) assert.equal(await detector.detect(laugh), null, laugh)
+  for (const [words, language] of [['はは', 'ja'], ['母はどこ?', 'ja'], ['하지마', 'ko'], ['Hallo', 'de']] as const) {
+    assert.equal(await detector.detect(words), language, words)
+  }
+})

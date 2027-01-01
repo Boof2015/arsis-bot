@@ -4,7 +4,16 @@ import {
   VoiceConnectionStatus,
   type VoiceConnection,
 } from '@discordjs/voice'
-import { Events, type Client, type Guild, type VoiceChannel, type VoiceState } from 'discord.js'
+import {
+  ChannelType,
+  Events,
+  type Client,
+  type Guild,
+  type Message,
+  type VoiceChannel,
+  type VoiceState,
+} from 'discord.js'
+import type { TranslationSettings } from '../app/translationSettings.js'
 import type { Interpreter } from '../voice/interpreter.js'
 import { Speaker } from '../voice/speaker.js'
 import type { SpeechProbability } from '../voice/vad.js'
@@ -15,9 +24,18 @@ const RECONNECT_MILLISECONDS = 5_000
 const NOTICE = 'I’m listening here and translating what people say into English, in this chat. '
   + 'Nothing is recorded. I leave when everyone else does.'
 
+function hasPeople(channel: VoiceChannel): boolean {
+  return channel.guild.voiceStates.cache.some((state) => (
+    state.channelId === channel.id
+    && state.id !== channel.client.user.id
+    && !state.member?.user.bot
+  ))
+}
+
 /** One voice channel being translated. */
 class VoiceSession {
   readonly #speakers = new Map<string, Speaker>()
+  #notice: Promise<Message | null> = Promise.resolve(null)
 
   constructor(
     readonly channel: VoiceChannel,
@@ -52,15 +70,17 @@ class VoiceSession {
     this.#speakers.delete(userId)
   }
 
-  isEmpty(): boolean {
-    return !this.channel.guild.voiceStates.cache.some((state) => (
-      state.channelId === this.channel.id
-      && state.id !== this.channel.client.user.id
-      && !state.member?.user.bot
-    ))
+  announce(): void {
+    this.#notice = this.channel.send({ content: NOTICE, allowedMentions: { parse: [] } })
+      .catch((error) => {
+        console.warn('Couldn’t post the voice notice.', error)
+        return null
+      })
   }
 
   stop(): void {
+    // Otherwise a channel it joins on its own would fill up with these.
+    void this.#notice.then((notice) => notice?.delete()).catch(() => undefined)
     for (const userId of [...this.#speakers.keys()]) this.forget(userId)
     if (this.connection.state.status !== VoiceConnectionStatus.Destroyed) this.connection.destroy()
   }
@@ -74,6 +94,8 @@ export class DiscordVoice {
     private readonly listenTo: () => SpeechProbability,
     private readonly interpreter: Interpreter,
     private readonly posts: TranslationPosts,
+    private readonly settings: TranslationSettings,
+    private readonly connect: typeof joinVoiceChannel = joinVoiceChannel,
   ) {}
 
   channelIn(guild: Guild): VoiceChannel | null {
@@ -94,7 +116,7 @@ export class DiscordVoice {
   async join(channel: VoiceChannel): Promise<void> {
     if (this.channelIn(channel.guild)?.id === channel.id) return
     this.leave(channel.guild.id)
-    const connection = joinVoiceChannel({
+    const connection = this.connect({
       channelId: channel.id,
       guildId: channel.guild.id,
       adapterCreator: channel.guild.voiceAdapterCreator,
@@ -122,22 +144,59 @@ export class DiscordVoice {
         if (isCurrent()) this.leave(channel.guild.id)
       }
     })
-    await channel.send({ content: NOTICE, allowedMentions: { parse: [] } })
-      .catch((error) => console.warn('Couldn’t post the voice notice.', error))
+    if (isCurrent()) session.announce()
+  }
+
+  autoChannelIn(guild: Guild): VoiceChannel | null {
+    const channel = guild.channels.cache.get(this.settings.autoVoiceChannel(guild.id) ?? '')
+    return channel?.type === ChannelType.GuildVoice ? channel : null
+  }
+
+  /** Joins the server's own voice channel if someone is in it and the bot isn't busy elsewhere. */
+  #autoJoin(guild: Guild): void {
+    const channel = this.autoChannelIn(guild)
+    if (!channel || this.#sessions.has(guild.id) || !hasPeople(channel)) return
+    if (!channel.joinable) {
+      console.warn(`Can’t join voice channel ${channel.id} on my own: it’s full, or I’m not allowed in.`)
+      return
+    }
+    this.join(channel).catch((error) => console.error('Joining a voice channel on my own failed.', error))
+  }
+
+  async setAutoChannel(guild: Guild, channel: VoiceChannel | null): Promise<void> {
+    await this.settings.setAutoVoiceChannel(guild.id, channel?.id ?? null)
+    this.#autoJoin(guild)
   }
 
   listen(client: Client<true>): void {
     client.on(Events.VoiceStateUpdate, (before: VoiceState, after: VoiceState) => {
-      const session = this.#sessions.get(after.guild.id)
-      if (before.channelId !== session?.channel.id || after.channelId === before.channelId) return
-      session.forget(after.id)
-      // Also when the bot itself is moved: nobody in the new channel asked for this.
-      if (after.id === client.user.id || session.isEmpty()) this.leave(after.guild.id)
+      const { guild } = after
+      if (before.channelId === after.channelId) return
+      const session = this.#sessions.get(guild.id)
+      if (session && before.channelId === session.channel.id) {
+        session.forget(after.id)
+        if (after.id === client.user.id) {
+          // Someone moved it or sent it away, so it only comes back when a person joins again.
+          this.leave(guild.id)
+          return
+        }
+        if (!hasPeople(session.channel)) {
+          this.leave(guild.id)
+          this.#autoJoin(guild)
+        }
+      }
+      const isPerson = after.id !== client.user.id && !after.member?.user.bot
+      if (isPerson && after.channelId === this.settings.autoVoiceChannel(guild.id)) this.#autoJoin(guild)
     })
     client.on(Events.ChannelDelete, (channel) => {
-      if ('guildId' in channel && this.#sessions.get(channel.guildId)?.channel.id === channel.id) {
-        this.leave(channel.guildId)
+      if (!('guild' in channel)) return
+      if (this.#sessions.get(channel.guild.id)?.channel.id === channel.id) this.leave(channel.guild.id)
+      if (this.settings.autoVoiceChannel(channel.guild.id) === channel.id) {
+        this.setAutoChannel(channel.guild, null)
+          .catch((error) => console.error('Forgetting a deleted voice channel failed.', error))
       }
     })
+    // People may have been waiting since before a restart.
+    client.guilds.cache.forEach((guild) => this.#autoJoin(guild))
   }
 }

@@ -37,15 +37,18 @@ async function prepareTranslation(modelUrl: string): Promise<Translation> {
       ? await prepareVoice(
         new Interpreter(new CohereTranscriber(config.speechModelUrl), detector, translator, queue),
         posts,
+        settings,
       )
       : null,
   }
 }
 
 /** Everything else still works without voice, so a failed download only turns voice off. */
-async function prepareVoice(interpreter: Interpreter, posts: TranslationPosts): Promise<DiscordVoice | null> {
+async function prepareVoice(
+  interpreter: Interpreter, posts: TranslationPosts, settings: TranslationSettings,
+): Promise<DiscordVoice | null> {
   try {
-    return new DiscordVoice(await loadVoiceDetector(config.modelCacheDirectory), interpreter, posts)
+    return new DiscordVoice(await loadVoiceDetector(config.modelCacheDirectory), interpreter, posts, settings)
   } catch (error) {
     console.error('Voice translation is off: the speech detector didn’t load.', error)
     return null

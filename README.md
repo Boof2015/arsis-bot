@@ -26,6 +26,8 @@ If a channel moves faster than the model, automatic translations that have waite
 
 `/arsis voice` brings the bot into a voice channel. When someone there speaks another language, the English translation appears in that channel's chat under their name, usually a few seconds after they stop talking. English speech isn't posted. The bot says in the chat that it's listening, and leaves when everyone else does.
 
+With `/arsis voice state:auto`, it joins one channel on its own whenever someone is in it. A channel made for this, with a name that says so, lets people choose whether they're listened to. `state:off` stops that too.
+
 It understands Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese. Other languages are ignored, and very short phrases are sometimes missed.
 
 Where text translation is also on, replying to one of these posts translates the reply into the speaker's language.
@@ -54,7 +56,7 @@ These need **Manage Server**, and only the person who runs them sees the reply.
 | --- | --- |
 | `/arsis status` | Shows both wiki indexes, whether searches are paused, and which channels are translated |
 | `/arsis translate` | Turns automatic translation on or off in a channel |
-| `/arsis voice` | Starts or stops translating a voice channel |
+| `/arsis voice` | Starts or stops translating a voice channel, or joins one on its own with `auto` |
 | `/arsis refresh` | Pulls both wikis and rebuilds their indexes |
 | `/arsis inspect` | Shows how a question was ranked. Pick a wiki to test `/wiki`, or leave it empty to test mentions |
 | `/arsis pause` | Stops wiki searches, with an optional reason and automatic resume |
@@ -137,6 +139,6 @@ docker compose up -d --build
 | `TRANSLATION_MODEL_URL` | set by Compose | Where llama-server runs. Translation is off without it |
 | `SPEECH_MODEL_URL` | set by Compose | Where the speech model runs. Voice translation is off without it |
 | `TRANSLATION_THREADS` | `4` | CPU cores that translation and speech may use |
-| `TRANSLATION_SETTINGS_FILE` | `./data/translation.json` | Which channels are translated |
+| `TRANSLATION_SETTINGS_FILE` | `./data/translation.json` | Which channels are translated, and which voice channel it joins on its own |
 
 EmbeddingGemma is provided under the [Gemma terms of use](https://ai.google.dev/gemma/terms). Gemma 4, [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) and [ELD](https://github.com/nitotm/efficient-language-detector-js) are Apache 2.0. [Silero VAD](https://github.com/snakers4/silero-vad) is MIT. The [fastText language model](https://fasttext.cc/docs/en/language-identification.html) is CC BY-SA 3.0.
