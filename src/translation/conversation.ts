@@ -10,7 +10,8 @@ export interface ChatMessage {
 }
 
 export interface TranslatedText {
-  language: LanguageCode
+  from: LanguageCode
+  to: LanguageCode
   text: string
 }
 
@@ -50,10 +51,10 @@ export class ConversationTranslator {
     const from = await this.detector.detect(message.text)
     if (!from) return []
     const translations: TranslatedText[] = []
-    for (const language of await this.#targets(message, from)) {
+    for (const to of await this.#targets(message, from)) {
       if (!isCurrent()) break
-      const text = await this.translator.translate(message.text, from, language)
-      if (text) translations.push({ language, text })
+      const text = await this.translator.translate(message.text, from, to)
+      if (text) translations.push({ from, to, text })
     }
     return translations
   }

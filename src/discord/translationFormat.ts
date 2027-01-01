@@ -19,17 +19,12 @@ export function formatTranslations(
   { link, icon = null }: { link?: string; icon?: string | null } = {},
 ): string {
   const budget = Math.floor(MESSAGE_LIMIT / translations.length) - 1
-  return translations.map(({ language, text }) => {
-    const label = language === ENGLISH ? 'Translation' : nativeLanguageName(language)
+  return translations.map(({ from, to, text }) => {
+    // Each label is for whoever reads that translation, so a Polish one just says "polski".
+    const label = to === ENGLISH ? `Translation from ${languageName(from)}` : nativeLanguageName(to)
     const heading = `-# ${link ? `[↳](${link})` : '↳'} ${label}\n`
     return heading + shorten(quote(text, icon), budget - heading.length)
   }).join('\n')
-}
-
-/** Speech has no message to link to, so the label says which language it was in. */
-export function formatSpeech({ language, text }: TranslatedText, icon: string | null = null): string {
-  const heading = `-# ↳ Translation from ${languageName(language)}\n`
-  return heading + shorten(quote(text, icon), MESSAGE_LIMIT - heading.length)
 }
 
 /** The ID of the message that a translation post belongs to. */

@@ -73,13 +73,13 @@ function messageIn(channel: unknown, age = 0): Message<true> {
   } as unknown as Message<true>
 }
 
-const english = (text: string) => [{ language: 'en', text }]
+const english = (text: string) => [{ from: 'pl', to: 'en', text }]
 
 test('posts as the sender, silently and without pinging anyone', async () => {
   const { channel, sent } = fakeChannel()
   const message = messageIn(channel)
   await new TranslationPosts().of(message).show(english('hi @everyone'))
-  assert.equal(sent[0]?.content, `-# [↳](${message.url}) Translation\n> hi @everyone`)
+  assert.equal(sent[0]?.content, `-# [↳](${message.url}) Translation from Polish\n> hi @everyone`)
   assert.equal(sent[0]?.username, 'Mika')
   assert.equal(sent[0]?.avatarURL, 'https://cdn.test/mika.png')
   assert.deepEqual(sent[0]?.allowedMentions, { parse: [] })
@@ -151,7 +151,7 @@ test('posts speech under the speaker’s name and remembers their own words', as
     displayName: 'Mika', user: { displayName: 'mika', username: 'mika_01' }, displayAvatarURL: () => 'https://cdn.test/mika.png',
   } as unknown as GuildMember
   await posts.showSpeech(channel as unknown as VoiceChannel, member, {
-    language: 'fr', text: 'see you tomorrow', spoken: 'à demain',
+    from: 'fr', to: 'en', text: 'see you tomorrow', spoken: 'à demain',
   })
   assert.equal(sent[0]?.content, '-# ↳ Translation from French\n> see you tomorrow')
   assert.equal(sent[0]?.username, 'Mika')
@@ -170,6 +170,6 @@ test('uses the server’s translation emoji, and goes without when there is none
     const { channel, sent } = fakeChannel({ emoji })
     const message = messageIn(channel)
     await new TranslationPosts().of(message).show(english('hi'))
-    assert.equal(sent[0]?.content, `-# [↳](${message.url}) Translation\n${quoted}`)
+    assert.equal(sent[0]?.content, `-# [↳](${message.url}) Translation from Polish\n${quoted}`)
   }
 })

@@ -13,7 +13,7 @@ import {
 } from 'discord.js'
 import type { TranslatedText, TranslationPost } from '../translation/conversation.js'
 import type { SpokenTranslation } from '../voice/interpreter.js'
-import { formatSpeech, formatTranslations, translatedMessageId, webhookName } from './translationFormat.js'
+import { formatTranslations, translatedMessageId, webhookName } from './translationFormat.js'
 
 type ChannelWebhook = Webhook<WebhookType.Incoming>
 
@@ -170,7 +170,7 @@ export class TranslationPosts {
     this.#spoken.set(await this.#send(channel, {
       name: webhookName(member.displayName, member.user.displayName, member.user.username),
       avatar: member.displayAvatarURL({ size: 128 }),
-    }, formatSpeech(translation, translationIcon(channel.guild))), translation.spoken)
+    }, formatTranslations([translation], { icon: translationIcon(channel.guild) })), translation.spoken)
     if (this.#spoken.size > REMEMBERED_POSTS) this.#spoken.delete(this.#spoken.keys().next().value!)
   }
 

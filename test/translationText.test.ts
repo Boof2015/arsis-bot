@@ -42,29 +42,30 @@ test('recognizes a message that was in the target language all along', () => {
 
 test('links each post to its message, so it can be found again', () => {
   const link = 'https://discord.com/channels/1/2/345'
-  const post = formatTranslations([{ language: 'en', text: 'one\ntwo' }], { link })
-  assert.equal(post, `-# [↳](${link}) Translation\n> one\n> two`)
+  const post = formatTranslations([{ from: 'pl', to: 'en', text: 'one\ntwo' }], { link })
+  assert.equal(post, `-# [↳](${link}) Translation from Polish\n> one\n> two`)
   assert.equal(translatedMessageId(post), '345')
+  assert.equal(translatedMessageId(`-# [↳](${link}) Translation\n> from before the language was named`), '345')
   assert.equal(translatedMessageId(`-# ↳ [Translation](${link})\n> from the first version`), '345')
   assert.equal(translatedMessageId('-# ↳ Translation\n> one'), null)
   assert.equal(translatedMessageId(`look: ${link}`), null)
 })
 
 test('labels a translation for someone else in their own language', () => {
-  const post = formatTranslations([{ language: 'en', text: 'hi' }, { language: 'ja', text: 'やあ' }])
-  assert.equal(post, '-# ↳ Translation\n> hi\n-# ↳ 日本語\n> やあ')
+  const post = formatTranslations([{ from: 'pl', to: 'en', text: 'hi' }, { from: 'pl', to: 'ja', text: 'やあ' }])
+  assert.equal(post, '-# ↳ Translation from Polish\n> hi\n-# ↳ 日本語\n> やあ')
 })
 
 test('puts the icon at the start of each quote, where posts are still recognized', () => {
   const link = 'https://discord.com/channels/1/2/345'
-  const post = formatTranslations([{ language: 'en', text: 'one\ntwo' }, { language: 'ja', text: 'やあ' }], { link, icon: ICON })
-  assert.equal(post, `-# [↳](${link}) Translation\n> ${ICON} one\n> two\n-# [↳](${link}) 日本語\n> ${ICON} やあ`)
+  const post = formatTranslations([{ from: 'pl', to: 'en', text: 'one\ntwo' }, { from: 'pl', to: 'ja', text: 'やあ' }], { link, icon: ICON })
+  assert.equal(post, `-# [↳](${link}) Translation from Polish\n> ${ICON} one\n> two\n-# [↳](${link}) 日本語\n> ${ICON} やあ`)
   assert.equal(translatedMessageId(post), '345')
 })
 
 test('always fits in a Discord message', () => {
-  const long = { language: 'en', text: 'word '.repeat(900) }
-  const lines = { language: 'ja', text: 'あ\n'.repeat(1_500) }
+  const long = { from: 'pl', to: 'en', text: 'word '.repeat(900) }
+  const lines = { from: 'pl', to: 'ja', text: 'あ\n'.repeat(1_500) }
   const link = `https://discord.com/channels/${'1'.repeat(19)}/${'2'.repeat(19)}/${'3'.repeat(19)}`
   assert.ok(formatTranslations([long], { link, icon: ICON }).length <= 2_000)
   assert.ok(formatTranslations([long, lines], { link, icon: ICON }).length <= 2_000)

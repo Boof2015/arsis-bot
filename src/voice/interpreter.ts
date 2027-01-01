@@ -89,7 +89,7 @@ export class Interpreter {
     }
     const translated = await this.translator.translate(text, language, ENGLISH)
     if (!translated) return
-    await show({ language, text: translated, spoken: text })
+    await show({ from: language, to: ENGLISH, text: translated, spoken: text })
     console.info(`Translated ${length} from ${language}, ${sure}, in ${((this.now() - endedAt) / 1_000).toFixed(1)}s.`)
   }
 }

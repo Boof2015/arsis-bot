@@ -126,7 +126,7 @@ export class DiscordTranslation {
         ? null
         : await this.translator.translate(text.slice(0, MAXIMUM_TEXT_LENGTH), from, language, { urgent: true })
       return translated
-        ? formatTranslations([{ language, text: translated }], { icon: translationIcon(interaction.guild) })
+        ? formatTranslations([{ from, to: language, text: translated }], { icon: translationIcon(interaction.guild) })
         : `That’s already in your language (${nativeLanguageName(language)}).`
     } catch (error) {
       console.error('A private translation failed.', error)

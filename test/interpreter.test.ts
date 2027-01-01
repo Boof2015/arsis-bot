@@ -32,7 +32,7 @@ test('translates speech into English and leaves English alone', async () => {
   const { shown, say } = setUp([{ text: 'à demain', sureness: 0.97 }, { text: 'see you', sureness: 0.99 }])
   await say(0)
   await say(1)
-  assert.deepEqual(shown, [{ language: 'fr', text: 'à demain in en', spoken: 'à demain' }])
+  assert.deepEqual(shown, [{ from: 'fr', to: 'en', text: 'à demain in en', spoken: 'à demain' }])
 })
 
 test('stays quiet when the model is unsure, hears nothing, or the language isn’t one it knows', async () => {
@@ -46,7 +46,7 @@ test('stays quiet when the model is unsure, hears nothing, or the language isn�
 test('keeps the order people spoke in', async () => {
   const { shown, say } = setUp([{ text: 'à demain', sureness: 0.9 }, { text: 'bis morgen', sureness: 0.9 }])
   await Promise.all([say(0), say(1), say(0)])
-  assert.deepEqual(shown.map(({ language }) => language), ['fr', 'de', 'fr'])
+  assert.deepEqual(shown.map(({ from }) => from), ['fr', 'de', 'fr'])
 })
 
 test('skips speech that waited too long', async () => {

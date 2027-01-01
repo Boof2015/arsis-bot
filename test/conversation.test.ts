@@ -25,7 +25,7 @@ class Post implements TranslationPost {
   shown: readonly TranslatedText[] | null = null
   async show(translations: readonly TranslatedText[]): Promise<void> { this.shown = translations }
   async remove(): Promise<void> { this.shown = null }
-  get languages(): string[] { return this.shown?.map(({ language }) => language) ?? [] }
+  get languages(): string[] { return this.shown?.map(({ to }) => to) ?? [] }
 }
 
 async function languagesFor(text: string, repliedTo: string | null = null): Promise<string[]> {
