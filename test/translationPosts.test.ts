@@ -10,7 +10,7 @@ import { TranslationPosts } from '../src/discord/translationPosts.js'
 interface Sent { id: string; content: string; [option: string]: unknown }
 
 /** A channel that behaves like Discord's for the few calls the posts make. */
-function fakeChannel(options: { thread?: boolean } = {}) {
+function fakeChannel(options: { thread?: boolean; emoji?: boolean } = {}) {
   const sent: Sent[] = []
   const webhooks: Array<Record<string, unknown>> = []
   let created = 0
@@ -32,6 +32,7 @@ function fakeChannel(options: { thread?: boolean } = {}) {
         send: async (message: Omit<Sent, 'id'>) => {
           if (!webhooks.includes(webhook)) throw unknown(10015)
           const post = { ...message, id: SnowflakeUtil.generate().toString() } as Sent
+          if (options.emoji === false) post.content = post.content.replace(/<(:\w+:)\d+>/g, '$1')
           sent.push(post)
           return post
         },
@@ -156,4 +157,18 @@ test('posts speech under the speaker’s name and remembers their own words', as
   assert.deepEqual(sent[0]?.allowedMentions, { parse: [] })
   assert.equal(posts.spokenWords(sent[0]!.id), 'à demain')
   assert.equal(posts.spokenWords('1'), null)
+})
+
+test('drops the icon when Discord won’t show it, and fixes the post', async (context) => {
+  context.mock.method(console, 'warn', () => undefined)
+  const icon = '<:translation:4>'
+  for (const [allowed, quoted] of [[true, `> ${icon} hi`], [false, '> hi']] as const) {
+    const { channel, sent } = fakeChannel({ emoji: allowed })
+    const posts = new TranslationPosts()
+    posts.icon = icon
+    const first = messageIn(channel)
+    await posts.of(first).show(english('hi'))
+    assert.equal(sent[0]?.content, `-# [↳](${first.url}) Translation\n${quoted}`)
+    assert.equal(posts.icon, allowed ? icon : null)
+  }
 })

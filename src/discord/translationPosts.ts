@@ -43,6 +43,8 @@ export class TranslationPosts {
   readonly #spoken = new Map<string, string>()
   readonly #pending = new Map<string, Promise<unknown>>()
   readonly #startedAt = Date.now()
+  /** Goes in front of each translation. */
+  icon: string | null = null
 
   async #openWebhook(channel: GuildTextBasedChannel): Promise<ChannelWebhook> {
     const home = channel.isThread() ? channel.parent : channel
@@ -85,6 +87,34 @@ export class TranslationPosts {
     ))?.id ?? null
   }
 
+  async #send(
+    channel: GuildTextBasedChannel,
+    { name, avatar }: { name: string; avatar: string },
+    contentWith: (icon: string | null) => string,
+  ): Promise<string> {
+    const threadId = channel.isThread() ? { threadId: channel.id } : {}
+    const { icon } = this
+    return this.#withWebhook(channel, async (webhook) => {
+      const post = await webhook.send({
+        content: contentWith(icon),
+        username: name,
+        avatarURL: avatar,
+        allowedMentions: { parse: [] },
+        flags: [MessageFlags.SuppressEmbeds, MessageFlags.SuppressNotifications],
+        ...threadId,
+      })
+      // Discord swaps an emoji for its plain name where it can't be used.
+      if (icon && post.content && !post.content.includes(icon)) {
+        console.warn('Discord doesn’t allow my emoji in these posts, so I’m leaving it out.')
+        this.icon = null
+        await webhook.editMessage(post.id, {
+          content: contentWith(null), allowedMentions: { parse: [] }, ...threadId,
+        })
+      }
+      return post.id
+    })
+  }
+
   /** One change at a time per message, so an edit can't overtake the first post. */
   #inOrder<T>(messageId: string, change: () => Promise<T>): Promise<T> {
     const result = (this.#pending.get(messageId) ?? Promise.resolve()).then(change, change)
@@ -98,28 +128,25 @@ export class TranslationPosts {
 
   async #show(message: Message<true>, translations: readonly TranslatedText[]): Promise<void> {
     const { channel } = message
-    const content = formatTranslations(translations, message.url)
+    const contentWith = (icon: string | null) => formatTranslations(translations, { link: message.url, icon })
     const threadId = channel.isThread() ? { threadId: channel.id } : {}
     const existing = await this.#findPost(channel, message.id)
     if (existing) {
       await this.#withWebhook(channel, (webhook) => (
-        webhook.editMessage(existing, { content, allowedMentions: { parse: [] }, ...threadId })
+        webhook.editMessage(existing, {
+          content: contentWith(this.icon), allowedMentions: { parse: [] }, ...threadId,
+        })
       ))
       return
     }
     if (Date.now() - message.createdTimestamp > LATE_POST_MILLISECONDS) return
     const member = message.member
-    const post = await this.#withWebhook(channel, (webhook) => webhook.send({
-      content,
-      username: webhookName(
+    this.#postIds.set(message.id, await this.#send(channel, {
+      name: webhookName(
         member?.displayName ?? '', message.author.displayName, message.author.username,
       ),
-      avatarURL: (member ?? message.author).displayAvatarURL({ size: 128 }),
-      allowedMentions: { parse: [] },
-      flags: [MessageFlags.SuppressEmbeds, MessageFlags.SuppressNotifications],
-      ...threadId,
-    }))
-    this.#postIds.set(message.id, post.id)
+      avatar: (member ?? message.author).displayAvatarURL({ size: 128 }),
+    }, contentWith))
     if (this.#postIds.size > REMEMBERED_POSTS) {
       this.#postIds.delete(this.#postIds.keys().next().value!)
     }
@@ -142,14 +169,10 @@ export class TranslationPosts {
   async showSpeech(
     channel: VoiceChannel, member: GuildMember, translation: SpokenTranslation,
   ): Promise<void> {
-    const post = await this.#withWebhook(channel, (webhook) => webhook.send({
-      content: formatSpeech(translation),
-      username: webhookName(member.displayName, member.user.displayName, member.user.username),
-      avatarURL: member.displayAvatarURL({ size: 128 }),
-      allowedMentions: { parse: [] },
-      flags: [MessageFlags.SuppressEmbeds, MessageFlags.SuppressNotifications],
-    }))
-    this.#spoken.set(post.id, translation.spoken)
+    this.#spoken.set(await this.#send(channel, {
+      name: webhookName(member.displayName, member.user.displayName, member.user.username),
+      avatar: member.displayAvatarURL({ size: 128 }),
+    }, (icon) => formatSpeech(translation, icon)), translation.spoken)
     if (this.#spoken.size > REMEMBERED_POSTS) this.#spoken.delete(this.#spoken.keys().next().value!)
   }
 

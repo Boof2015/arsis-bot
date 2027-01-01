@@ -9,23 +9,27 @@ function shorten(text: string, limit: number): string {
   return text.length <= limit ? text : `${text.slice(0, limit - 1).trimEnd()}…`
 }
 
+function quote(text: string, icon: string | null): string {
+  return (icon ? `${icon} ${text}` : text).replace(/^/gm, '> ')
+}
+
 /** A small grey label over quoted text. Its arrow links to the message it translates. */
 export function formatTranslations(
   translations: readonly TranslatedText[],
-  link?: string,
+  { link, icon = null }: { link?: string; icon?: string | null } = {},
 ): string {
   const budget = Math.floor(MESSAGE_LIMIT / translations.length) - 1
   return translations.map(({ language, text }) => {
     const label = language === ENGLISH ? 'Translation' : nativeLanguageName(language)
     const heading = `-# ${link ? `[↳](${link})` : '↳'} ${label}\n`
-    return heading + shorten(text.replace(/^/gm, '> '), budget - heading.length)
+    return heading + shorten(quote(text, icon), budget - heading.length)
   }).join('\n')
 }
 
 /** Speech has no message to link to, so the label says which language it was in. */
-export function formatSpeech({ language, text }: TranslatedText): string {
+export function formatSpeech({ language, text }: TranslatedText, icon: string | null = null): string {
   const heading = `-# ↳ Translation from ${languageName(language)}\n`
-  return heading + shorten(text.replace(/^/gm, '> '), MESSAGE_LIMIT - heading.length)
+  return heading + shorten(quote(text, icon), MESSAGE_LIMIT - heading.length)
 }
 
 /** The ID of the message that a translation post belongs to. */
