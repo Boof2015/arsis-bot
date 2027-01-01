@@ -3,14 +3,16 @@ import {
   MessageFlags,
   RESTJSONErrorCodes,
   SnowflakeUtil,
-  type Client,
+  type GuildMember,
   type GuildTextBasedChannel,
   type Message,
+  type VoiceChannel,
   type Webhook,
   type WebhookType,
 } from 'discord.js'
 import type { TranslatedText, TranslationPost } from '../translation/conversation.js'
-import { formatTranslations, translatedMessageId, webhookName } from './translationFormat.js'
+import type { SpokenTranslation } from '../voice/interpreter.js'
+import { formatSpeech, formatTranslations, translatedMessageId, webhookName } from './translationFormat.js'
 
 type ChannelWebhook = Webhook<WebhookType.Incoming>
 
@@ -38,16 +40,15 @@ export function isTranslationPost(message: Message): boolean {
 export class TranslationPosts {
   readonly #webhooks = new Map<string, Promise<ChannelWebhook>>()
   readonly #postIds = new Map<string, string>()
+  readonly #spoken = new Map<string, string>()
   readonly #pending = new Map<string, Promise<unknown>>()
   readonly #startedAt = Date.now()
-
-  constructor(private readonly client: Client<true>) {}
 
   async #openWebhook(channel: GuildTextBasedChannel): Promise<ChannelWebhook> {
     const home = channel.isThread() ? channel.parent : channel
     if (!home) throw new Error('This thread has no parent channel.')
     const existing = (await home.fetchWebhooks()).find((webhook) => (
-      webhook.applicationId === this.client.application.id && webhook.isIncoming() && webhook.token
+      webhook.applicationId === channel.client.application.id && webhook.isIncoming() && webhook.token
     ))
     return (existing as ChannelWebhook | undefined)
       ?? await home.createWebhook({ name: 'Arsis translations' })
@@ -135,6 +136,26 @@ export class TranslationPosts {
     } catch (error) {
       if (!isUnknown(error, RESTJSONErrorCodes.UnknownMessage)) throw error
     }
+  }
+
+  /** Posts what someone said in a voice channel, in that channel's own chat. */
+  async showSpeech(
+    channel: VoiceChannel, member: GuildMember, translation: SpokenTranslation,
+  ): Promise<void> {
+    const post = await this.#withWebhook(channel, (webhook) => webhook.send({
+      content: formatSpeech(translation),
+      username: webhookName(member.displayName, member.user.displayName, member.user.username),
+      avatarURL: member.displayAvatarURL({ size: 128 }),
+      allowedMentions: { parse: [] },
+      flags: [MessageFlags.SuppressEmbeds, MessageFlags.SuppressNotifications],
+    }))
+    this.#spoken.set(post.id, translation.spoken)
+    if (this.#spoken.size > REMEMBERED_POSTS) this.#spoken.delete(this.#spoken.keys().next().value!)
+  }
+
+  /** The speaker's own words, when a message is the translation of something they said. */
+  spokenWords(messageId: string): string | null {
+    return this.#spoken.get(messageId) ?? null
   }
 
   of(message: Message<true>): TranslationPost {

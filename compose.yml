@@ -11,6 +11,7 @@ services:
       - .env
     environment:
       TRANSLATION_MODEL_URL: http://translator:8080
+      SPEECH_MODEL_URL: http://listener:8080
     volumes:
       - arsis-data:/app/data
 
@@ -41,6 +42,34 @@ services:
     volumes:
       - translator-models:/models
 
+  # Cohere Transcribe 2 Nano, for voice channels. The bot never asks both models at once.
+  listener:
+    image: ghcr.io/ggml-org/llama.cpp@sha256:32ba20005892c83df1b9f609a27b5ccf58aa45e2f7539694a95c7dc971548461
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - --model
+      - /models/cohere-transcribe-2.0-nano-Q8_0.gguf
+      - --model-url
+      - https://huggingface.co/ggml-org/cohere-transcribe-2.0-nano-GGUF/resolve/b136349f147af4160b079e667e00601eda37a4a8/cohere-transcribe-2.0-nano-Q8_0.gguf
+      - --mmproj
+      - /models/mmproj-cohere-transcribe-2.0-nano-Q8_0.gguf
+      - --mmproj-url
+      - https://huggingface.co/ggml-org/cohere-transcribe-2.0-nano-GGUF/resolve/b136349f147af4160b079e667e00601eda37a4a8/mmproj-cohere-transcribe-2.0-nano-Q8_0.gguf
+      - --threads
+      - "${TRANSLATION_THREADS:-4}"
+      - --parallel
+      - "1"
+      - --ctx-size
+      - "4096"
+      - --cache-ram
+      - "0"
+      - --no-ui
+    volumes:
+      - listener-models:/models
+
 volumes:
   arsis-data:
   translator-models:
+  listener-models:

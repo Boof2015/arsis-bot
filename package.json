@@ -5,7 +5,7 @@
   "description": "Discord bot for the Astra and Prism wikis, and for translating conversations into English",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -19,12 +19,14 @@
     "translate": "npm run build --silent && node dist/src/cli/translate.js"
   },
   "dependencies": {
+    "@discordjs/voice": "0.19.2",
     "@huggingface/transformers": "4.2.0",
     "discord.js": "14.27.0",
     "eld": "2.1.1",
     "fasttext.wasm.js": "1.0.0",
     "github-slugger": "2.0.0",
     "mdast-util-to-string": "4.0.0",
+    "opusscript": "0.1.1",
     "remark-gfm": "4.0.1",
     "remark-parse": "11.0.0",
     "unified": "11.0.5",
@@ -35,6 +37,11 @@
     "@types/node": "26.1.2",
     "tsx": "4.23.5",
     "typescript": "7.0.2"
+  },
+  "overrides": {
+    "prism-media": {
+      "opusscript": "$opusscript"
+    }
   },
   "allowScripts": {
     "esbuild@0.28.1": true,

@@ -14,8 +14,10 @@ export interface QueueOptions {
 }
 
 /**
- * Runs one job at a time. Translations nobody will scroll back for are dropped
- * instead of piling up when a channel moves faster than the model.
+ * Runs one job at a time. All the models share one of these, because two of them
+ * working at once on the same few cores take several times longer than in turn.
+ * Translations nobody will scroll back for are dropped instead of piling up when
+ * a channel moves faster than the model.
  */
 export class WorkQueue {
   readonly #waiting: Job[] = []

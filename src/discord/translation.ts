@@ -18,27 +18,29 @@ import { homeChannelId, isTranslationPost, TranslationPosts } from './translatio
 
 const MAXIMUM_TEXT_LENGTH = 2_000
 
-/** What someone wrote, or for a translation post, the message it translates. */
-async function writtenText(message: Message): Promise<string | null> {
+/** What someone wrote or said, or for a translation post, what it translates. */
+async function writtenText(message: Message, posts: TranslationPosts): Promise<string | null> {
+  const spoken = posts.spokenWords(message.id)
+  if (spoken) return spoken
   const originalId = isTranslationPost(message) ? translatedMessageId(message.content) : null
   if (!originalId) return message.content || null
   return (await message.channel.messages.fetch(originalId)).content || null
 }
 
-async function repliedText(message: Message): Promise<string | null> {
+async function repliedText(message: Message, posts: TranslationPosts): Promise<string | null> {
   if (message.type !== MessageType.Reply) return null
   try {
     const replied = await message.fetchReference()
-    if (replied.author.bot && !isTranslationPost(replied)) return null
-    return await writtenText(replied)
+    if (replied.author.bot && !isTranslationPost(replied) && !posts.spokenWords(replied.id)) return null
+    return await writtenText(replied, posts)
   } catch {
     // Deleted, or out of reach. The reply itself can still be translated.
     return null
   }
 }
 
-function chatMessage(message: Message): ChatMessage {
-  return { id: message.id, text: message.content, repliedText: () => repliedText(message) }
+function chatMessage(message: Message, posts: TranslationPosts): ChatMessage {
+  return { id: message.id, text: message.content, repliedText: () => repliedText(message, posts) }
 }
 
 export class DiscordTranslation {
@@ -48,6 +50,7 @@ export class DiscordTranslation {
     private readonly detector: LanguageDetector,
     private readonly translator: Translator,
     readonly settings: TranslationSettings,
+    private readonly posts: TranslationPosts,
   ) {
     this.#conversation = new ConversationTranslator(detector, translator)
   }
@@ -62,7 +65,7 @@ export class DiscordTranslation {
   }
 
   listen(client: Client<true>): void {
-    const posts = new TranslationPosts(client)
+    const { posts } = this
     const inBackground = (task: Promise<void>, messageId: string): void => {
       task.catch((error) => {
         if (error instanceof ExpiredError || error instanceof QueueFullError) {
@@ -75,14 +78,14 @@ export class DiscordTranslation {
 
     client.on(Events.MessageCreate, (message) => {
       if (!message.content || !this.#isWanted(message)) return
-      inBackground(this.#conversation.created(chatMessage(message), posts.of(message)), message.id)
+      inBackground(this.#conversation.created(chatMessage(message, posts), posts.of(message)), message.id)
     })
 
     client.on(Events.MessageUpdate, (before, after) => {
       // Discord also sends this when a link's preview loads, which isn't an edit.
       if (after.editedTimestamp === null || !this.#isWanted(after)) return
       if (!before.partial && before.content === after.content) return
-      inBackground(this.#conversation.edited(chatMessage(after), posts.of(after)), after.id)
+      inBackground(this.#conversation.edited(chatMessage(after, posts), posts.of(after)), after.id)
     })
 
     const deleted = (message: Message | PartialMessage): void => {
@@ -113,7 +116,7 @@ export class DiscordTranslation {
   ): Promise<string> {
     try {
       const message = interaction.targetMessage
-      const text = await writtenText(message)
+      const text = await writtenText(message, this.posts)
         ?? message.embeds.flatMap(({ title, description }) => [title, description]).filter(Boolean).join('\n')
       const from = text ? await this.detector.detect(text) : null
       if (!from) return 'There’s nothing to translate in that message.'

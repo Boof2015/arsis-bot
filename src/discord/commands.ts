@@ -100,6 +100,18 @@ function adminCommand() {
         .setDescription('This channel, unless you pick another')
         .addChannelTypes(...TRANSLATABLE_CHANNELS)))
     .addSubcommand((command) => command
+      .setName('voice')
+      .setDescription('Translate what people say in a voice channel, in its chat')
+      .addStringOption((option) => option
+        .setName('state')
+        .setDescription('On or off')
+        .setRequired(true)
+        .addChoices({ name: 'on', value: 'on' }, { name: 'off', value: 'off' }))
+      .addChannelOption((option) => option
+        .setName('channel')
+        .setDescription('The voice channel you’re in, unless you pick another')
+        .addChannelTypes(ChannelType.GuildVoice)))
+    .addSubcommand((command) => command
       .setName('pause')
       .setDescription('Temporarily stop public Wiki searches')
       .addIntegerOption((option) => option

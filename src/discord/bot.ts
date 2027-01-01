@@ -20,6 +20,7 @@ import { registerCommands } from './registerCommands.js'
 import { personalityLines } from './personality.js'
 import { renderWikiResponse } from './renderResponse.js'
 import type { DiscordTranslation } from './translation.js'
+import type { DiscordVoice } from './voice.js'
 
 function maintenanceMessage(status: MaintenanceStatus): string {
   let message = 'Wiki searches are taking a quick maintenance break.'
@@ -111,6 +112,7 @@ export async function startDiscordBot(
   library: WikiLibrary,
   maintenance: MaintenanceMode,
   translation: DiscordTranslation | null,
+  voice: DiscordVoice | null,
 ): Promise<Client> {
   const startedAt = new Date()
   const client = new Client({
@@ -119,6 +121,7 @@ export async function startDiscordBot(
       GatewayIntentBits.GuildMessages,
       // Privileged. Only translation reads messages that don't mention the bot.
       ...(translation ? [GatewayIntentBits.MessageContent] : []),
+      ...(voice ? [GatewayIntentBits.GuildVoiceStates] : []),
     ],
     // Without these, edits and deletions of older messages are never reported.
     partials: translation ? [Partials.Message] : [],
@@ -127,6 +130,7 @@ export async function startDiscordBot(
   client.once(Events.ClientReady, (readyClient) => {
     console.info(`Discord connected as ${readyClient.user.tag}.`)
     translation?.listen(readyClient)
+    voice?.listen(readyClient)
     inBackground(registerCommands(readyClient, config.discordGuildId), 'Command registration')
   })
   client.on(Events.Error, (error) => console.error('Discord client error.', error))
@@ -134,7 +138,7 @@ export async function startDiscordBot(
   client.on(Events.InteractionCreate, (interaction) => {
     if (interaction.isChatInputCommand() && interaction.commandName === ADMIN_COMMAND) {
       inBackground(
-        runAdminCommand(interaction, library, maintenance, translation?.settings ?? null, startedAt),
+        runAdminCommand(interaction, library, maintenance, translation?.settings ?? null, voice, startedAt),
         'Admin command',
       )
       return

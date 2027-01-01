@@ -59,10 +59,9 @@ export function readsTheSame(left: string, right: string): boolean {
 }
 
 export class GemmaTranslator implements Translator {
-  readonly #queue = new WorkQueue()
   readonly #cache = new Map<string, Promise<string | null>>()
 
-  constructor(private readonly model: ChatModel) {}
+  constructor(private readonly model: ChatModel, private readonly queue = new WorkQueue()) {}
 
   translate(
     text: string, from: LanguageCode, to: LanguageCode, options: { urgent?: boolean } = {},
@@ -70,7 +69,7 @@ export class GemmaTranslator implements Translator {
     const key = `${from}\n${to}\n${text}`
     const cached = this.#cache.get(key)
     if (cached) return cached
-    const result = this.#queue.add(() => this.#translate(text, from, to), options)
+    const result = this.queue.add(() => this.#translate(text, from, to), options)
     this.#cache.set(key, result)
     result.catch(() => this.#cache.delete(key))
     if (this.#cache.size > CACHE_SIZE) this.#cache.delete(this.#cache.keys().next().value!)

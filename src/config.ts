@@ -13,6 +13,8 @@ export interface BotConfig {
   botStateFile: string
   /** Where llama-server runs. Null turns translation off. */
   translationModelUrl: string | null
+  /** Where the speech model runs. Null turns voice translation off. */
+  speechModelUrl: string | null
   translationSettingsFile: string
 }
 
@@ -67,6 +69,7 @@ export function loadConfig(options: { requireDiscord?: boolean } = {}): BotConfi
     embeddingCacheDirectory: pathFromEnvironment('EMBEDDING_CACHE_DIRECTORY', './data/embeddings'),
     botStateFile: pathFromEnvironment('BOT_STATE_FILE', './data/bot-state.json'),
     translationModelUrl: process.env.TRANSLATION_MODEL_URL?.trim() || null,
+    speechModelUrl: process.env.SPEECH_MODEL_URL?.trim() || null,
     translationSettingsFile: pathFromEnvironment(
       'TRANSLATION_SETTINGS_FILE', './data/translation.json',
     ),

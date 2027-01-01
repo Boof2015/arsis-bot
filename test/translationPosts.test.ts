@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { DiscordAPIError, MessageFlags, SnowflakeUtil, type Client, type Message } from 'discord.js'
+import { DiscordAPIError, MessageFlags, SnowflakeUtil, type GuildMember, type Message, type VoiceChannel } from 'discord.js'
 import { TranslationSettings } from '../src/app/translationSettings.js'
 import { TranslationPosts } from '../src/discord/translationPosts.js'
 
@@ -17,8 +17,10 @@ function fakeChannel(options: { thread?: boolean } = {}) {
   const unknown = (code: number) => new DiscordAPIError(
     { code, message: 'Unknown' }, code, 404, 'POST', 'https://discord.test', {},
   )
+  const client = { application: { id: 'app' } }
   const home = {
     id: '20',
+    client,
     isThread: () => false,
     fetchWebhooks: async () => webhooks,
     createWebhook: async () => {
@@ -52,12 +54,10 @@ function fakeChannel(options: { thread?: boolean } = {}) {
     })),
   }
   const channel = options.thread
-    ? { id: '30', isThread: () => true, parent: home, parentId: home.id, messages }
+    ? { id: '30', client, isThread: () => true, parent: home, parentId: home.id, messages }
     : { ...home, messages }
   return { channel, sent, webhooks, created: () => created }
 }
-
-const client = { application: { id: 'app' } } as unknown as Client<true>
 
 function messageIn(channel: unknown, age = 0): Message<true> {
   const id = SnowflakeUtil.generate({ timestamp: Date.now() - age + 5 }).toString()
@@ -76,7 +76,7 @@ const english = (text: string) => [{ language: 'en', text }]
 test('posts as the sender, silently and without pinging anyone', async () => {
   const { channel, sent } = fakeChannel()
   const message = messageIn(channel)
-  await new TranslationPosts(client).of(message).show(english('hi @everyone'))
+  await new TranslationPosts().of(message).show(english('hi @everyone'))
   assert.equal(sent[0]?.content, `-# [↳](${message.url}) Translation\n> hi @everyone`)
   assert.equal(sent[0]?.username, 'Mika')
   assert.equal(sent[0]?.avatarURL, 'https://cdn.test/mika.png')
@@ -86,7 +86,7 @@ test('posts as the sender, silently and without pinging anyone', async () => {
 
 test('uses one webhook per channel, and makes a new one if it gets deleted', async () => {
   const { channel, sent, webhooks, created } = fakeChannel()
-  const posts = new TranslationPosts(client)
+  const posts = new TranslationPosts()
   await Promise.all([1, 2, 3].map((n) => posts.of(messageIn(channel)).show(english(`${n}`))))
   assert.equal(created(), 1)
   webhooks.length = 0
@@ -97,7 +97,7 @@ test('uses one webhook per channel, and makes a new one if it gets deleted', asy
 
 test('edits its post instead of adding another, and removes it with the message', async () => {
   const { channel, sent } = fakeChannel()
-  const posts = new TranslationPosts(client)
+  const posts = new TranslationPosts()
   const post = posts.of(messageIn(channel))
   await Promise.all([post.show(english('one')), post.show(english('two'))])
   assert.equal(sent.length, 1)
@@ -110,8 +110,8 @@ test('edits its post instead of adding another, and removes it with the message'
 test('finds its post again after a restart', async () => {
   const { channel, sent } = fakeChannel()
   const message = messageIn(channel, 60_000)
-  await new TranslationPosts(client).of(message).show(english('before'))
-  const restarted = new TranslationPosts(client)
+  await new TranslationPosts().of(message).show(english('before'))
+  const restarted = new TranslationPosts()
   await restarted.of(message).show(english('after'))
   assert.equal(sent.length, 1)
   assert.match(sent[0]!.content, /> after$/)
@@ -121,13 +121,13 @@ test('finds its post again after a restart', async () => {
 
 test('doesn’t add a first translation to a message from long ago', async () => {
   const { channel, sent } = fakeChannel()
-  await new TranslationPosts(client).of(messageIn(channel, 3_600_000)).show(english('late'))
+  await new TranslationPosts().of(messageIn(channel, 3_600_000)).show(english('late'))
   assert.equal(sent.length, 0)
 })
 
 test('posts inside a thread through its parent channel’s webhook', async () => {
   const { channel, sent } = fakeChannel({ thread: true })
-  await new TranslationPosts(client).of(messageIn(channel)).show(english('hi'))
+  await new TranslationPosts().of(messageIn(channel)).show(english('hi'))
   assert.equal(sent[0]?.threadId, '30')
 })
 
@@ -140,4 +140,20 @@ test('remembers which channels are on', async (context) => {
   const reopened = await TranslationSettings.open(file)
   assert.equal(reopened.isOn('1'), false)
   assert.equal(reopened.isOn('2'), true)
+})
+
+test('posts speech under the speaker’s name and remembers their own words', async () => {
+  const { channel, sent } = fakeChannel()
+  const posts = new TranslationPosts()
+  const member = {
+    displayName: 'Mika', user: { displayName: 'mika', username: 'mika_01' }, displayAvatarURL: () => 'https://cdn.test/mika.png',
+  } as unknown as GuildMember
+  await posts.showSpeech(channel as unknown as VoiceChannel, member, {
+    language: 'fr', text: 'see you tomorrow', spoken: 'à demain',
+  })
+  assert.equal(sent[0]?.content, '-# ↳ Translation from French\n> see you tomorrow')
+  assert.equal(sent[0]?.username, 'Mika')
+  assert.deepEqual(sent[0]?.allowedMentions, { parse: [] })
+  assert.equal(posts.spokenWords(sent[0]!.id), 'à demain')
+  assert.equal(posts.spokenWords('1'), null)
 })

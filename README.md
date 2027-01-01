@@ -22,6 +22,20 @@ Two small detectors judge the language. When they disagree, which is mostly on s
 
 If a channel moves faster than the model, automatic translations that have waited a minute are skipped. Message text is never saved to disk. Recent translations are kept in memory until the bot restarts.
 
+## Voice translation
+
+`/arsis voice` brings the bot into a voice channel. When someone there speaks another language, the English translation appears in that channel's chat under their name, usually a few seconds after they stop talking. English speech isn't posted. The bot says in the chat that it's listening, and leaves when everyone else does.
+
+It understands Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese. Other languages are ignored, and very short phrases are sometimes missed.
+
+Where text translation is also on, replying to one of these posts translates the reply into the speaker's language.
+
+### How it works
+
+Everyone is heard separately, so people talking over each other don't get mixed up. Silero VAD finds the speech, Cohere Transcribe 2 Nano writes it down, and then it's translated the same way as text. Anything the speech model is less than 85% sure of is dropped, because it writes nonsense for languages it doesn't know. All of it runs on the bot's own server, and the models take turns so that they don't slow each other down.
+
+Audio is never saved. It's kept in memory only until it's written down. What was said and who said it never appear in the logs.
+
 ## Wiki search
 
 - `/wiki astra` and `/wiki prism` search one wiki.
@@ -40,6 +54,7 @@ These need **Manage Server**, and only the person who runs them sees the reply.
 | --- | --- |
 | `/arsis status` | Shows both wiki indexes, whether searches are paused, and which channels are translated |
 | `/arsis translate` | Turns automatic translation on or off in a channel |
+| `/arsis voice` | Starts or stops translating a voice channel |
 | `/arsis refresh` | Pulls both wikis and rebuilds their indexes |
 | `/arsis inspect` | Shows how a question was ranked. Pick a wiki to test `/wiki`, or leave it empty to test mentions |
 | `/arsis pause` | Stops wiki searches, with an optional reason and automatic resume |
@@ -50,12 +65,12 @@ These need **Manage Server**, and only the person who runs them sees the reply.
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications).
 2. On its **Installation** page, turn on **Guild Install** with the `bot` and `applications.commands` scopes.
 3. On its **Bot** page, turn on **Message Content Intent**. Translation needs it to read messages.
-4. Give the bot **View Channels**, **Send Messages**, **Send Messages in Threads**, **Embed Links**, **Read Message History** and **Manage Webhooks**.
+4. Give the bot **View Channels**, **Send Messages**, **Send Messages in Threads**, **Embed Links**, **Read Message History**, **Manage Webhooks** and **Connect**.
 5. Run `cp .env.example .env`, then fill in the bot token.
 
 ## Run it locally
 
-Needs Node.js 22 or newer, and Git.
+Needs Node.js 22.12 or newer, and Git.
 
 ```sh
 npm ci
@@ -94,9 +109,9 @@ docker compose up -d --build
 docker compose logs -f
 ```
 
-It's running once the log says `Discord connected`. The next line says whether its commands were registered, and what to do if they weren't. The first start takes a few minutes and up to about 3 GB of memory, because it downloads the models and indexes every wiki section. Gemma is a 3.3 GB download, and translation starts working once that's done. After a restart the bot settles around 1.6 GB, and Gemma needs up to about 4.7 GB.
+It's running once the log says `Discord connected`. The next line says whether its commands were registered, and what to do if they weren't. The first start takes a few minutes and up to about 3 GB of memory, because it downloads the models and indexes every wiki section. Gemma is a 3.3 GB download and the speech model 0.5 GB, and translation starts working once those are done. After a restart the bot settles around 1.6 GB. Gemma needs up to about 4.7 GB, and the speech model about 1 GB.
 
-The wikis, settings and embedding model live in the `arsis-data` volume and Gemma in `translator-models`. Both survive updates.
+The wikis, settings and embedding model live in the `arsis-data` volume and the other models in `translator-models` and `listener-models`. They all survive updates.
 
 To update:
 
@@ -120,7 +135,8 @@ docker compose up -d --build
 | `EMBEDDING_CACHE_DIRECTORY` | `./data/embeddings` | Saved embeddings, so only changed sections are redone |
 | `BOT_STATE_FILE` | `./data/bot-state.json` | Pause state |
 | `TRANSLATION_MODEL_URL` | set by Compose | Where llama-server runs. Translation is off without it |
-| `TRANSLATION_THREADS` | `4` | CPU cores a translation may use |
+| `SPEECH_MODEL_URL` | set by Compose | Where the speech model runs. Voice translation is off without it |
+| `TRANSLATION_THREADS` | `4` | CPU cores that translation and speech may use |
 | `TRANSLATION_SETTINGS_FILE` | `./data/translation.json` | Which channels are translated |
 
-EmbeddingGemma is provided under the [Gemma terms of use](https://ai.google.dev/gemma/terms). Gemma 4 and [ELD](https://github.com/nitotm/efficient-language-detector-js) are Apache 2.0. The [fastText language model](https://fasttext.cc/docs/en/language-identification.html) is CC BY-SA 3.0.
+EmbeddingGemma is provided under the [Gemma terms of use](https://ai.google.dev/gemma/terms). Gemma 4, [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) and [ELD](https://github.com/nitotm/efficient-language-detector-js) are Apache 2.0. [Silero VAD](https://github.com/snakers4/silero-vad) is MIT. The [fastText language model](https://fasttext.cc/docs/en/language-identification.html) is CC BY-SA 3.0.

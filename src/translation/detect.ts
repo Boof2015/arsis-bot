@@ -48,11 +48,10 @@ function languageOfScript(words: string): LanguageCode | null {
 
 /** Trusts the detectors when they agree, and asks the model only when they don't. */
 export class CascadeDetector implements LanguageDetector {
-  readonly #queue = new WorkQueue()
-
   constructor(
     private readonly guess: GuessLanguage,
     private readonly model: ChatModel,
+    private readonly queue = new WorkQueue(),
   ) {}
 
   async detect(text: string): Promise<LanguageCode | null> {
@@ -67,7 +66,7 @@ export class CascadeDetector implements LanguageDetector {
     const choices = [...new Set([...(canBeEnglish ? [ENGLISH] : []), fasttext, ...ranked.slice(0, 3)])]
       .filter((code): code is LanguageCode => code !== null && /^[a-z]{2}$/.test(code))
     if (choices.length < 2) return choices[0] ?? null
-    return this.#queue.add(() => this.model.complete({
+    return this.queue.add(() => this.model.complete({
       system: ARBITER_SYSTEM,
       user: `Message: "${words.slice(0, 300)}"\n`
         + `Choices: ${choices.map((code) => `${code} (${languageName(code)})`).join(', ')}`,

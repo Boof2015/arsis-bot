@@ -12,6 +12,7 @@ function inviteLink(client: Client<true>): string {
       PermissionFlagsBits.EmbedLinks,
       PermissionFlagsBits.ReadMessageHistory,
       PermissionFlagsBits.ManageWebhooks,
+      PermissionFlagsBits.Connect,
     ],
   })
 }

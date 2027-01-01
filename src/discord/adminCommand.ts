@@ -1,4 +1,5 @@
 import {
+  ChannelType,
   MessageFlags,
   PermissionFlagsBits,
   type ChatInputCommandInteraction,
@@ -11,6 +12,7 @@ import type { RankedWikiResult } from '../search/types.js'
 import { isWikiId } from '../wiki/products.js'
 import { TRANSLATABLE_CHANNELS } from './commands.js'
 import { discordTimestamp } from './format.js'
+import type { DiscordVoice } from './voice.js'
 
 function formatScore(value: number | null): string {
   return value === null ? '—' : value.toFixed(3)
@@ -58,6 +60,33 @@ async function translateText(
   return `Automatic translation is on in <#${channel.id}> and its threads.`
 }
 
+const VOICE_PERMISSIONS = [
+  ['View Channel', PermissionFlagsBits.ViewChannel],
+  ['Connect', PermissionFlagsBits.Connect],
+  ['Send Messages', PermissionFlagsBits.SendMessages],
+  ['Manage Webhooks', PermissionFlagsBits.ManageWebhooks],
+] as const
+
+async function voiceText(
+  interaction: ChatInputCommandInteraction<'cached'>,
+  voice: DiscordVoice | null,
+): Promise<string> {
+  if (!voice) return 'Voice translation isn’t set up on this bot. It needs `SPEECH_MODEL_URL`.'
+  if (interaction.options.getString('state', true) === 'off') {
+    return voice.leave(interaction.guild.id) ? 'I’ve left the voice channel.' : 'I’m not in a voice channel.'
+  }
+  const channel = interaction.options.getChannel('channel', false, [ChannelType.GuildVoice])
+    ?? interaction.member.voice.channel ?? interaction.channel
+  if (channel?.type !== ChannelType.GuildVoice) return 'Join a voice channel first, or pick one.'
+  const granted = channel.permissionsFor(interaction.client.user)
+  const missing = VOICE_PERMISSIONS.filter(([, permission]) => !granted?.has(permission))
+  if (missing.length > 0) {
+    return `I need ${missing.map(([name]) => `**${name}**`).join(' and ')} in <#${channel.id}> first.`
+  }
+  await voice.join(channel)
+  return `I’m translating <#${channel.id}> into English, in its chat. I leave when everyone else does.`
+}
+
 function translationStatusLine(
   interaction: ChatInputCommandInteraction<'cached'>,
   settings: TranslationSettings | null,
@@ -70,6 +99,7 @@ function translationStatusLine(
 async function statusText(
   interaction: ChatInputCommandInteraction<'cached'>,
   settings: TranslationSettings | null,
+  voice: DiscordVoice | null,
   library: WikiLibrary,
   maintenance: MaintenanceMode,
   startedAt: Date,
@@ -79,6 +109,7 @@ async function statusText(
     `**Public Wiki searches:** ${pause.paused ? 'Paused' : 'Active'}`,
     ...library.status().map(wikiStatusLine),
     translationStatusLine(interaction, settings),
+    `**Voice:** ${voice ? voice.channelIn(interaction.guild) ?? 'not in a voice channel' : 'not set up'}`,
     `**Bot started:** ${discordTimestamp(startedAt, 'R')}`,
   ]
   if (pause.paused) {
@@ -139,6 +170,7 @@ export async function runAdminCommand(
   library: WikiLibrary,
   maintenance: MaintenanceMode,
   settings: TranslationSettings | null,
+  voice: DiscordVoice | null,
   startedAt: Date,
 ): Promise<void> {
   if (!interaction.inCachedGuild() || !interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
@@ -155,7 +187,7 @@ export async function runAdminCommand(
   try {
     switch (subcommand) {
       case 'status':
-        content = await statusText(interaction, settings, library, maintenance, startedAt)
+        content = await statusText(interaction, settings, voice, library, maintenance, startedAt)
         break
       case 'refresh':
         await library.refresh(true)
@@ -166,6 +198,9 @@ export async function runAdminCommand(
         break
       case 'translate':
         content = await translateText(interaction, settings)
+        break
+      case 'voice':
+        content = await voiceText(interaction, voice)
         break
       case 'pause':
         content = await pauseText(interaction, maintenance)

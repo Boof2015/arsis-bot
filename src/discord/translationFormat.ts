@@ -1,4 +1,4 @@
-import { ENGLISH, nativeLanguageName } from '../translation/languages.js'
+import { ENGLISH, languageName, nativeLanguageName } from '../translation/languages.js'
 import type { TranslatedText } from '../translation/conversation.js'
 
 const MESSAGE_LIMIT = 2_000
@@ -20,6 +20,12 @@ export function formatTranslations(
     const heading = `-# ${link ? `[↳](${link})` : '↳'} ${label}\n`
     return heading + shorten(text.replace(/^/gm, '> '), budget - heading.length)
   }).join('\n')
+}
+
+/** Speech has no message to link to, so the label says which language it was in. */
+export function formatSpeech({ language, text }: TranslatedText): string {
+  const heading = `-# ↳ Translation from ${languageName(language)}\n`
+  return heading + shorten(text.replace(/^/gm, '> '), MESSAGE_LIMIT - heading.length)
 }
 
 /** The ID of the message that a translation post belongs to. */
