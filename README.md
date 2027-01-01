@@ -10,7 +10,9 @@ In channels where it's turned on:
 - A reply to someone who wrote in another language is translated into that language. Replying to the translation works too.
 - Editing a message updates its translation, and deleting it removes the translation.
 
-Translations are posted with the sender's name and avatar, never ping anyone, and link back to the original message. The icon in front is an emoji named `translation` that the bot uploads to its own application. To change it, replace it on the application's **Emojis** page.
+Translations are posted with the sender's name and avatar, never ping anyone, and link back to the original message.
+
+For an icon in front of each translation, upload `assets/translation.png` to the server as an emoji named `translation`. Any other picture works too. Without that emoji there's no icon.
 
 Anywhere the bot is, right-clicking a message and choosing **Apps > Translate** privately shows it in the reader's own Discord language.
 

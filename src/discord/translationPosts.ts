@@ -3,6 +3,7 @@ import {
   MessageFlags,
   RESTJSONErrorCodes,
   SnowflakeUtil,
+  type Guild,
   type GuildMember,
   type GuildTextBasedChannel,
   type Message,
@@ -16,6 +17,7 @@ import { formatSpeech, formatTranslations, translatedMessageId, webhookName } fr
 
 type ChannelWebhook = Webhook<WebhookType.Incoming>
 
+const ICON_NAME = 'translation'
 const REMEMBERED_POSTS = 2_000
 /** After this long, a new post would land far from the message it belongs to. */
 const LATE_POST_MILLISECONDS = 5 * 60_000
@@ -27,6 +29,16 @@ function isUnknown(error: unknown, code: number): boolean {
 /** The channel that holds the settings and webhook for a message's channel. */
 export function homeChannelId(channel: GuildTextBasedChannel): string {
   return channel.isThread() ? channel.parentId ?? channel.id : channel.id
+}
+
+/**
+ * Goes in front of each translation. It's the server's emoji rather than the bot's
+ * own, because that one didn't show up in webhook posts.
+ */
+export function translationIcon(guild: Guild | null): string | null {
+  return guild?.emojis.cache.find(({ name, available }) => (
+    name === ICON_NAME && available !== false
+  ))?.toString() ?? null
 }
 
 /** Whether a message is one of this bot's translation posts. */
@@ -43,8 +55,6 @@ export class TranslationPosts {
   readonly #spoken = new Map<string, string>()
   readonly #pending = new Map<string, Promise<unknown>>()
   readonly #startedAt = Date.now()
-  /** Goes in front of each translation. */
-  icon: string | null = null
 
   async #openWebhook(channel: GuildTextBasedChannel): Promise<ChannelWebhook> {
     const home = channel.isThread() ? channel.parent : channel
@@ -90,29 +100,17 @@ export class TranslationPosts {
   async #send(
     channel: GuildTextBasedChannel,
     { name, avatar }: { name: string; avatar: string },
-    contentWith: (icon: string | null) => string,
+    content: string,
   ): Promise<string> {
-    const threadId = channel.isThread() ? { threadId: channel.id } : {}
-    const { icon } = this
-    return this.#withWebhook(channel, async (webhook) => {
-      const post = await webhook.send({
-        content: contentWith(icon),
-        username: name,
-        avatarURL: avatar,
-        allowedMentions: { parse: [] },
-        flags: [MessageFlags.SuppressEmbeds, MessageFlags.SuppressNotifications],
-        ...threadId,
-      })
-      // Discord swaps an emoji for its plain name where it can't be used.
-      if (icon && post.content && !post.content.includes(icon)) {
-        console.warn('Discord doesn’t allow my emoji in these posts, so I’m leaving it out.')
-        this.icon = null
-        await webhook.editMessage(post.id, {
-          content: contentWith(null), allowedMentions: { parse: [] }, ...threadId,
-        })
-      }
-      return post.id
-    })
+    const post = await this.#withWebhook(channel, (webhook) => webhook.send({
+      content,
+      username: name,
+      avatarURL: avatar,
+      allowedMentions: { parse: [] },
+      flags: [MessageFlags.SuppressEmbeds, MessageFlags.SuppressNotifications],
+      ...(channel.isThread() ? { threadId: channel.id } : {}),
+    }))
+    return post.id
   }
 
   /** One change at a time per message, so an edit can't overtake the first post. */
@@ -128,14 +126,14 @@ export class TranslationPosts {
 
   async #show(message: Message<true>, translations: readonly TranslatedText[]): Promise<void> {
     const { channel } = message
-    const contentWith = (icon: string | null) => formatTranslations(translations, { link: message.url, icon })
+    const content = formatTranslations(translations, {
+      link: message.url, icon: translationIcon(channel.guild),
+    })
     const threadId = channel.isThread() ? { threadId: channel.id } : {}
     const existing = await this.#findPost(channel, message.id)
     if (existing) {
       await this.#withWebhook(channel, (webhook) => (
-        webhook.editMessage(existing, {
-          content: contentWith(this.icon), allowedMentions: { parse: [] }, ...threadId,
-        })
+        webhook.editMessage(existing, { content, allowedMentions: { parse: [] }, ...threadId })
       ))
       return
     }
@@ -146,7 +144,7 @@ export class TranslationPosts {
         member?.displayName ?? '', message.author.displayName, message.author.username,
       ),
       avatar: (member ?? message.author).displayAvatarURL({ size: 128 }),
-    }, contentWith))
+    }, content))
     if (this.#postIds.size > REMEMBERED_POSTS) {
       this.#postIds.delete(this.#postIds.keys().next().value!)
     }
@@ -172,7 +170,7 @@ export class TranslationPosts {
     this.#spoken.set(await this.#send(channel, {
       name: webhookName(member.displayName, member.user.displayName, member.user.username),
       avatar: member.displayAvatarURL({ size: 128 }),
-    }, (icon) => formatSpeech(translation, icon)), translation.spoken)
+    }, formatSpeech(translation, translationIcon(channel.guild))), translation.spoken)
     if (this.#spoken.size > REMEMBERED_POSTS) this.#spoken.delete(this.#spoken.keys().next().value!)
   }
 

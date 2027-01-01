@@ -121,6 +121,8 @@ export async function startDiscordBot(
       GatewayIntentBits.GuildMessages,
       // Privileged. Only translation reads messages that don't mention the bot.
       ...(translation ? [GatewayIntentBits.MessageContent] : []),
+      // Reports new emoji, so the translation icon can change without a restart.
+      ...(translation ? [GatewayIntentBits.GuildExpressions] : []),
       ...(voice ? [GatewayIntentBits.GuildVoiceStates] : []),
     ],
     // Without these, edits and deletions of older messages are never reported.

@@ -14,8 +14,9 @@ import { languageFromLocale, nativeLanguageName } from '../translation/languages
 import { ExpiredError, QueueFullError } from '../translation/queue.js'
 import type { Translator } from '../translation/translator.js'
 import { formatTranslations, translatedMessageId } from './translationFormat.js'
-import { loadTranslationIcon } from './translationIcon.js'
-import { homeChannelId, isTranslationPost, TranslationPosts } from './translationPosts.js'
+import {
+  homeChannelId, isTranslationPost, translationIcon, TranslationPosts,
+} from './translationPosts.js'
 
 const MAXIMUM_TEXT_LENGTH = 2_000
 
@@ -67,10 +68,6 @@ export class DiscordTranslation {
 
   listen(client: Client<true>): void {
     const { posts } = this
-    loadTranslationIcon(client).then(
-      (icon) => { posts.icon = icon },
-      (error) => console.warn('Translations go without their icon, because it didn’t load.', error),
-    )
     const inBackground = (task: Promise<void>, messageId: string): void => {
       task.catch((error) => {
         if (error instanceof ExpiredError || error instanceof QueueFullError) {
@@ -129,7 +126,7 @@ export class DiscordTranslation {
         ? null
         : await this.translator.translate(text.slice(0, MAXIMUM_TEXT_LENGTH), from, language, { urgent: true })
       return translated
-        ? formatTranslations([{ language, text: translated }], { icon: this.posts.icon })
+        ? formatTranslations([{ language, text: translated }], { icon: translationIcon(interaction.guild) })
         : `That’s already in your language (${nativeLanguageName(language)}).`
     } catch (error) {
       console.error('A private translation failed.', error)

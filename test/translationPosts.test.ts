@@ -3,14 +3,14 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { DiscordAPIError, MessageFlags, SnowflakeUtil, type GuildMember, type Message, type VoiceChannel } from 'discord.js'
+import { Collection, DiscordAPIError, MessageFlags, SnowflakeUtil, type GuildMember, type Message, type VoiceChannel } from 'discord.js'
 import { TranslationSettings } from '../src/app/translationSettings.js'
 import { TranslationPosts } from '../src/discord/translationPosts.js'
 
 interface Sent { id: string; content: string; [option: string]: unknown }
 
 /** A channel that behaves like Discord's for the few calls the posts make. */
-function fakeChannel(options: { thread?: boolean; emoji?: boolean } = {}) {
+function fakeChannel(options: { thread?: boolean; emoji?: object } = {}) {
   const sent: Sent[] = []
   const webhooks: Array<Record<string, unknown>> = []
   let created = 0
@@ -18,9 +18,11 @@ function fakeChannel(options: { thread?: boolean; emoji?: boolean } = {}) {
     { code, message: 'Unknown' }, code, 404, 'POST', 'https://discord.test', {},
   )
   const client = { application: { id: 'app' } }
+  const guild = { emojis: { cache: new Collection([['4', options.emoji ?? { name: 'other' }]]) } }
   const home = {
     id: '20',
     client,
+    guild,
     isThread: () => false,
     fetchWebhooks: async () => webhooks,
     createWebhook: async () => {
@@ -32,7 +34,6 @@ function fakeChannel(options: { thread?: boolean; emoji?: boolean } = {}) {
         send: async (message: Omit<Sent, 'id'>) => {
           if (!webhooks.includes(webhook)) throw unknown(10015)
           const post = { ...message, id: SnowflakeUtil.generate().toString() } as Sent
-          if (options.emoji === false) post.content = post.content.replace(/<(:\w+:)\d+>/g, '$1')
           sent.push(post)
           return post
         },
@@ -55,7 +56,7 @@ function fakeChannel(options: { thread?: boolean; emoji?: boolean } = {}) {
     })),
   }
   const channel = options.thread
-    ? { id: '30', client, isThread: () => true, parent: home, parentId: home.id, messages }
+    ? { id: '30', client, guild, isThread: () => true, parent: home, parentId: home.id, messages }
     : { ...home, messages }
   return { channel, sent, webhooks, created: () => created }
 }
@@ -159,16 +160,16 @@ test('posts speech under the speaker’s name and remembers their own words', as
   assert.equal(posts.spokenWords('1'), null)
 })
 
-test('drops the icon when Discord won’t show it, and fixes the post', async (context) => {
-  context.mock.method(console, 'warn', () => undefined)
+test('uses the server’s translation emoji, and goes without when there is none', async () => {
   const icon = '<:translation:4>'
-  for (const [allowed, quoted] of [[true, `> ${icon} hi`], [false, '> hi']] as const) {
-    const { channel, sent } = fakeChannel({ emoji: allowed })
-    const posts = new TranslationPosts()
-    posts.icon = icon
-    const first = messageIn(channel)
-    await posts.of(first).show(english('hi'))
-    assert.equal(sent[0]?.content, `-# [↳](${first.url}) Translation\n${quoted}`)
-    assert.equal(posts.icon, allowed ? icon : null)
+  for (const [emoji, quoted] of [
+    [{ name: 'translation', toString: () => icon }, `> ${icon} hi`],
+    [{ name: 'translation', available: false, toString: () => icon }, '> hi'],
+    [{ name: 'kek', toString: () => '<:kek:5>' }, '> hi'],
+  ] as const) {
+    const { channel, sent } = fakeChannel({ emoji })
+    const message = messageIn(channel)
+    await new TranslationPosts().of(message).show(english('hi'))
+    assert.equal(sent[0]?.content, `-# [↳](${message.url}) Translation\n${quoted}`)
   }
 })
