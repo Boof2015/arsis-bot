@@ -114,10 +114,10 @@ def wait_until_gone(container):
         time.sleep(0.5)
 
 
-def wait_until_ready(container):
+def wait_until_ready(container, port=PORT):
     for _ in range(180):
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/health", timeout=2):
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2):
                 return
         except (urllib.error.URLError, OSError):
             time.sleep(0.5)
