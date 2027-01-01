@@ -17,6 +17,14 @@ function inviteLink(client: Client<true>): string {
   })
 }
 
+/** Without this, a server that had its own copy of the commands would show each one twice. */
+async function removeServerCopies(client: Client<true>): Promise<void> {
+  for (const guild of client.guilds.cache.values()) {
+    await client.rest.put(Routes.applicationGuildCommands(client.application.id, guild.id), { body: [] })
+      .catch((error) => console.warn(`Couldn't check ${guild.name} for duplicate commands.`, error))
+  }
+}
+
 /**
  * Registers the commands on every start, so they always match the running code.
  * A failure is only logged, because mentions and translation work without them.
@@ -47,6 +55,7 @@ export async function registerCommands(client: Client<true>, guildId: string | n
     console.error(`Commands not registered. If access is missing, invite the bot again with ${inviteLink(client)}`, error)
     return
   }
+  if (!guild) await removeServerCopies(client)
   console.info(
     `Registered ${body.length} commands in ${guild ? guild.name : 'every server'}. `
     + 'If they don\'t show up, restart Discord.',

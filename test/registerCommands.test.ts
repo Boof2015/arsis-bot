@@ -29,9 +29,10 @@ test('registers in the chosen server, or everywhere', async (context) => {
   await registerCommands(client, '7')
   await registerCommands(client, null)
   assert.deepEqual(requests.map(({ route }) => route), [
-    '/applications/42/guilds/7/commands', '/applications/42/commands',
+    '/applications/42/guilds/7/commands', '/applications/42/commands', '/applications/42/guilds/7/commands',
   ])
   assert.deepEqual(requests[0]?.names, ['Translate', 'wiki', 'Search the Wikis', 'arsis'])
+  assert.deepEqual(requests[2]?.names, [], 'the server’s own copy goes, so nothing shows twice')
   assert.match(log(), /Registered 4 commands in Test server/)
 })
 
