@@ -3,7 +3,6 @@ import type { WikiId } from './wiki/products.js'
 
 export interface BotConfig {
   discordToken: string
-  discordClientId: string
   discordGuildId: string | null
   wikiDirectories: Record<WikiId, string>
   wikiSyncEnabled: boolean
@@ -56,7 +55,6 @@ export function loadConfig(options: { requireDiscord?: boolean } = {}): BotConfi
   const pollMinutes = positiveNumberFromEnvironment('WIKI_POLL_MINUTES', 5)
   return {
     discordToken: requiredEnvironmentValue('DISCORD_TOKEN', requireDiscord),
-    discordClientId: requiredEnvironmentValue('DISCORD_CLIENT_ID', requireDiscord),
     discordGuildId: process.env.DISCORD_GUILD_ID?.trim() || null,
     wikiDirectories: {
       astra: pathFromEnvironment('ASTRA_WIKI_DIRECTORY', './data/wikis/astra'),

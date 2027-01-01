@@ -13,7 +13,6 @@
     "test": "npm run build --silent && node --test dist/test/**/*.test.js",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/src/index.js",
-    "commands:register": "npm run build --silent && node dist/src/discord/registerCommands.js",
     "search": "npm run build --silent && node dist/src/cli/search.js",
     "evaluate": "npm run build --silent && node dist/src/cli/evaluate.js",
     "evaluate:languages": "npm run build --silent && node dist/src/cli/evaluateLanguages.js",

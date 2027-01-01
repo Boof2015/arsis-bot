@@ -19,7 +19,6 @@ async function libraryWith(
   }
   const config: BotConfig = {
     discordToken: '',
-    discordClientId: '',
     discordGuildId: null,
     wikiDirectories: { astra: join(directory, 'astra'), prism: join(directory, 'prism') },
     wikiSyncEnabled: false,

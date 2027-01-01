@@ -29,7 +29,7 @@ test('keeps each Wiki in its own directory', () => {
 })
 
 test('requires Discord credentials only when the bot itself starts', () => {
-  withEnvironment({ DISCORD_TOKEN: undefined, DISCORD_CLIENT_ID: undefined }, () => {
+  withEnvironment({ DISCORD_TOKEN: undefined }, () => {
     assert.throws(() => loadConfig(), /DISCORD_TOKEN/)
     assert.equal(loadConfig({ requireDiscord: false }).discordToken, '')
   })

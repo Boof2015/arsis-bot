@@ -16,6 +16,7 @@ import { runAdminCommand } from './adminCommand.js'
 import { ADMIN_COMMAND, TRANSLATE_COMMAND, WIKI_COMMAND, WIKI_MESSAGE_COMMAND } from './commands.js'
 import { discordTimestamp } from './format.js'
 import { queryFromMention } from './mention.js'
+import { registerCommands } from './registerCommands.js'
 import { personalityLines } from './personality.js'
 import { renderWikiResponse } from './renderResponse.js'
 import type { DiscordTranslation } from './translation.js'
@@ -126,6 +127,7 @@ export async function startDiscordBot(
   client.once(Events.ClientReady, (readyClient) => {
     console.info(`Discord connected as ${readyClient.user.tag}.`)
     translation?.listen(readyClient)
+    inBackground(registerCommands(readyClient, config.discordGuildId), 'Command registration')
   })
   client.on(Events.Error, (error) => console.error('Discord client error.', error))
 

@@ -51,7 +51,7 @@ These need **Manage Server**, and only the person who runs them sees the reply.
 2. On its **Installation** page, turn on **Guild Install** with the `bot` and `applications.commands` scopes.
 3. On its **Bot** page, turn on **Message Content Intent**. Translation needs it to read messages.
 4. Give the bot **View Channels**, **Send Messages**, **Send Messages in Threads**, **Embed Links**, **Read Message History** and **Manage Webhooks**.
-5. Run `cp .env.example .env`, then fill in the bot token and the application ID.
+5. Run `cp .env.example .env`, then fill in the bot token.
 
 ## Run it locally
 
@@ -59,7 +59,6 @@ Needs Node.js 22 or newer, and Git.
 
 ```sh
 npm ci
-npm run commands:register
 npm run dev
 ```
 
@@ -91,13 +90,11 @@ The server needs Docker Engine with the Compose plugin. The bot only makes outgo
 
 ```sh
 cp .env.example .env    # then fill it in
-docker compose build
-docker compose run --rm arsis node dist/src/discord/registerCommands.js
-docker compose up -d
+docker compose up -d --build
 docker compose logs -f
 ```
 
-It's running once the log says `Discord connected`. The first start takes a few minutes and up to about 3 GB of memory, because it downloads the models and indexes every wiki section. Gemma is a 3.3 GB download, and translation starts working once that's done. After a restart the bot settles around 1.6 GB, and Gemma needs up to about 4.7 GB.
+It's running once the log says `Discord connected`. The next line says whether its commands were registered, and what to do if they weren't. The first start takes a few minutes and up to about 3 GB of memory, because it downloads the models and indexes every wiki section. Gemma is a 3.3 GB download, and translation starts working once that's done. After a restart the bot settles around 1.6 GB, and Gemma needs up to about 4.7 GB.
 
 The wikis, settings and embedding model live in the `arsis-data` volume and Gemma in `translator-models`. Both survive updates.
 
@@ -108,14 +105,11 @@ git pull --ff-only
 docker compose up -d --build
 ```
 
-Register the commands again only when they have changed.
-
 ## Settings
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DISCORD_TOKEN` | required | Bot token |
-| `DISCORD_CLIENT_ID` | required | Application ID |
 | `DISCORD_GUILD_ID` | empty | Registers commands in one server instead of everywhere |
 | `WIKI_SYNC_ENABLED` | `true` | Clone and update the wikis automatically |
 | `WIKI_POLL_MINUTES` | `5` | How often to check for wiki changes, at least 1 |
