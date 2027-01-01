@@ -97,7 +97,7 @@ docker compose up -d
 docker compose logs -f
 ```
 
-It's running once the log says `Discord connected`. The first start takes a few minutes and up to about 3 GB of memory, because it downloads the models and indexes every wiki section. Gemma is a 3.1 GB download, and translation starts working once that's done. After a restart the bot settles around 1.6 GB, and Gemma needs up to about 4.5 GB.
+It's running once the log says `Discord connected`. The first start takes a few minutes and up to about 3 GB of memory, because it downloads the models and indexes every wiki section. Gemma is a 3.3 GB download, and translation starts working once that's done. After a restart the bot settles around 1.6 GB, and Gemma needs up to about 4.7 GB.
 
 The wikis, settings and embedding model live in the `arsis-data` volume and Gemma in `translator-models`. Both survive updates.
 

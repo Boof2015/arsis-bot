@@ -136,3 +136,14 @@ test('the translator restores mentions, reuses results, and retries after a fail
   assert.equal(prompts.length, 2)
   assert.match(prompts[1]!, /full quoted Portuguese message into English[\s\S]*"oi <1> olha"$/)
 })
+
+test('never passes off an answer in the wrong script as a translation', async () => {
+  const answering = (answer: string) => new GemmaTranslator({ complete: async () => answer })
+  const source = "lmao i can't breathe"
+  await assert.rejects(answering("w i can't breathe").translate(source, 'en', 'ja'), /isn't written in Japanese/)
+  assert.equal(await answering('www 息できない').translate(source, 'en', 'ja'), 'www 息できない')
+  assert.equal(await answering('Astra Signal betaを見て').translate('check the Astra Signal beta', 'en', 'ja'), 'Astra Signal betaを見て')
+  assert.equal(await answering('哈哈').translate('haha yes', 'en', 'zh-TW'), '哈哈')
+  assert.equal(await answering('mdr j’en peux plus').translate(source, 'en', 'fr'), 'mdr j’en peux plus')
+  assert.equal(await answering('Radiohead').translate('Radiohead', 'en', 'ja'), null)
+})

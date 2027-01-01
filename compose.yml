@@ -23,10 +23,10 @@ services:
       - no-new-privileges:true
     command:
       - --model
-      - /models/gemma-4-E2B-it-Q4_K_M.gguf
+      - /models/gemma-4-E2B_q4_0-it.gguf
       # Downloaded on the first start only.
       - --model-url
-      - https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/0314792d7f1f7e229411f620751375812bb9faf2/gemma-4-E2B-it-Q4_K_M.gguf
+      - https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/675cff42a74c774d6cb76f76d8eacb49b48c9b93/gemma-4-E2B_q4_0-it.gguf
       - --threads
       - "${TRANSLATION_THREADS:-4}"
       # One slot for checking languages and one for translating, 4096 tokens each.
