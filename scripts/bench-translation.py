@@ -7,9 +7,11 @@ kept in ~/arsis-bench, so a second run only takes about a minute.
 
     python3 bench-translation.py            # both builds
     python3 bench-translation.py --threads 3
+    python3 bench-translation.py --only Q4_0
 """
 import argparse
 import json
+import os
 import pathlib
 import shutil
 import statistics
@@ -20,7 +22,6 @@ import urllib.request
 
 # Build b13880, the multi-architecture image published 2027-01-01.
 IMAGE = "ghcr.io/ggml-org/llama.cpp@sha256:32ba20005892c83df1b9f609a27b5ccf58aa45e2f7539694a95c7dc971548461"
-CONTAINER = "arsis-bench"
 PORT = 18080
 MODELS = {
     "Q4_K_M (unsloth)": (
@@ -57,7 +58,10 @@ MESSAGES = [
 
 
 def run(*command, check=True):
-    return subprocess.run(command, check=check, capture_output=True, text=True)
+    result = subprocess.run(command, capture_output=True, text=True)
+    if check and result.returncode != 0:
+        raise SystemExit(f"{' '.join(command[:2])} failed: {result.stderr.strip()}")
+    return result
 
 
 def download(url, size, folder):
@@ -100,29 +104,40 @@ def translate(language, message):
     return time.monotonic() - started, answer["choices"][0]["message"], answer["timings"]
 
 
-def wait_until_ready():
+def wait_until_gone(container):
+    """Stopping returns before the name and port are free again."""
+    for _ in range(60):
+        if run("docker", "container", "inspect", container, check=False).returncode != 0:
+            return
+        time.sleep(0.5)
+
+
+def wait_until_ready(container):
     for _ in range(180):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/health", timeout=2):
                 return
         except (urllib.error.URLError, OSError):
             time.sleep(0.5)
-    print(run("docker", "logs", "--tail", "30", CONTAINER, check=False).stderr)
+    print(run("docker", "logs", "--tail", "30", container, check=False).stderr)
     raise SystemExit("The model server did not start.")
 
 
 def bench(name, path, threads):
-    run("docker", "run", "--rm", "-d", "--name", CONTAINER,
+    # A name of its own, so a container still shutting down can't block it.
+    container = f"arsis-bench-{os.getpid()}-{path.stem.lower()}"
+    run("docker", "run", "--rm", "-d", "--name", container,
         "-p", f"127.0.0.1:{PORT}:8080", "-v", f"{path.parent}:/models:ro", IMAGE,
         "-m", f"/models/{path.name}", "--threads", str(threads), "--ctx-size", "4096",
         "--parallel", "1", "--jinja")
     try:
-        wait_until_ready()
+        wait_until_ready(container)
         first, _, _ = translate(*MESSAGES[0])
         rows = [(language, *translate(language, text)) for language, text in MESSAGES]
-        memory = run("docker", "stats", "--no-stream", "--format", "{{.MemUsage}}", CONTAINER).stdout.strip()
+        memory = run("docker", "stats", "--no-stream", "--format", "{{.MemUsage}}", container).stdout.strip()
     finally:
-        run("docker", "stop", CONTAINER, check=False)
+        run("docker", "stop", container, check=False)
+        wait_until_gone(container)
 
     print(f"\n== {name}, {threads} threads, {memory}")
     print(f"   first message after starting: {first:.2f}s")
@@ -140,14 +155,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--folder", type=pathlib.Path, default=pathlib.Path.home() / "arsis-bench")
+    parser.add_argument("--only", default="", help="part of a build's name, such as Q4_0")
     options = parser.parse_args()
+    models = {name: source for name, source in MODELS.items() if options.only.lower() in name.lower()}
+    if not models:
+        parser.error(f"--only matches none of: {', '.join(MODELS)}")
     threads, folder = options.threads, options.folder.resolve()
     folder.mkdir(exist_ok=True)
     print("Fetching the llama.cpp server image...", flush=True)
     run("docker", "pull", IMAGE)
     image = json.loads(run("docker", "image", "inspect", IMAGE).stdout)[0]
     print(f"Image architecture: {image['Architecture']}")
-    paths = {name: download(url, size, folder) for name, (url, size) in MODELS.items()}
+    paths = {name: download(url, size, folder) for name, (url, size) in models.items()}
     for name, path in paths.items():
         bench(name, path, threads)
     print(f"\nDone. Delete {folder} if you don't want to keep the models.")

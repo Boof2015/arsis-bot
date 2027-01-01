@@ -9,8 +9,38 @@ services:
     stop_grace_period: 20s
     env_file:
       - .env
+    environment:
+      TRANSLATION_MODEL_URL: http://translator:8080
     volumes:
       - arsis-data:/app/data
 
+  # Gemma 4 E2B. Only the bot can reach it, because no port is published.
+  translator:
+    # llama.cpp b13880, for ARM and x86.
+    image: ghcr.io/ggml-org/llama.cpp@sha256:32ba20005892c83df1b9f609a27b5ccf58aa45e2f7539694a95c7dc971548461
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - --model
+      - /models/gemma-4-E2B-it-Q4_K_M.gguf
+      # Downloaded on the first start only.
+      - --model-url
+      - https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/0314792d7f1f7e229411f620751375812bb9faf2/gemma-4-E2B-it-Q4_K_M.gguf
+      - --threads
+      - "${TRANSLATION_THREADS:-4}"
+      # One slot for checking languages and one for translating, 4096 tokens each.
+      - --parallel
+      - "2"
+      - --ctx-size
+      - "8192"
+      - --cache-ram
+      - "0"
+      - --jinja
+      - --no-ui
+    volumes:
+      - translator-models:/models
+
 volumes:
   arsis-data:
+  translator-models:

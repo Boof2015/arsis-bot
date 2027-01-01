@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import test from 'node:test'
+import { loadEvaluationQueries } from '../src/evaluation/cases.js'
+import { CascadeDetector, loadGuesser } from '../src/translation/detect.js'
+import type { ChatModel, ChatRequest } from '../src/translation/model.js'
+
+const guess = await loadGuesser()
+
+class Arbiter implements ChatModel {
+  readonly requests: ChatRequest[] = []
+  constructor(private readonly answer = 'en') {}
+  async complete(request: ChatRequest): Promise<string> {
+    this.requests.push(request)
+    return this.answer
+  }
+}
+
+test('agreement between the two detectors settles it without the model', async () => {
+  const arbiter = new Arbiter()
+  const detector = new CascadeDetector(guess, arbiter)
+  assert.equal(await detector.detect('não consigo abrir o app'), 'pt')
+  assert.equal(await detector.detect('wie ändert man das design?'), 'de')
+  assert.equal(await detector.detect('anyone tried the beta yet?'), 'en')
+  assert.equal(arbiter.requests.length, 0)
+})
+
+test('the script alone settles Japanese, Korean, Chinese and Thai', async () => {
+  const detector = new CascadeDetector(guess, new Arbiter())
+  assert.equal(await detector.detect('Astraのテーマってどうやって変えるの？'), 'ja')
+  assert.equal(await detector.detect('소리가 안 나요'), 'ko')
+  assert.equal(await detector.detect('早上好'), 'zh')
+  assert.equal(await detector.detect('เพลงนี้ดีมาก'), 'th')
+})
+
+test('ignores laughter and messages without words', async () => {
+  const detector = new CascadeDetector(guess, new Arbiter())
+  for (const text of ['kkkkk', 'jajaja', 'ㅋㅋㅋ', 'wkwkwk', '草', 'lol', '404', '🔥🔥', '<:kek:123>', 'https://example.com/hola']) {
+    assert.equal(await detector.detect(text), null, text)
+  }
+})
+
+test('asks the model only to choose between plausible languages', async () => {
+  const arbiter = new Arbiter('en')
+  const detector = new CascadeDetector(guess, arbiter)
+  assert.equal(await detector.detect('idk man'), 'en')
+  const [request] = arbiter.requests
+  assert.ok(request?.choices?.includes('en'))
+  assert.ok((request?.choices?.length ?? 0) <= 5)
+})
+
+test('English questions rarely need the model and are never called foreign without it', async () => {
+  const arbiter = new Arbiter('en')
+  const detector = new CascadeDetector(guess, arbiter)
+  const questions = [
+    ...await loadEvaluationQueries(resolve('test/queries-astra')),
+    ...await loadEvaluationQueries(resolve('test/queries-prism')),
+  ]
+  for (const { query } of questions) assert.equal(await detector.detect(query), 'en', query)
+  assert.ok(arbiter.requests.length < questions.length * 0.03)
+})

@@ -1,8 +1,15 @@
-import { MessageFlags, PermissionFlagsBits, type ChatInputCommandInteraction } from 'discord.js'
+import {
+  MessageFlags,
+  PermissionFlagsBits,
+  type ChatInputCommandInteraction,
+  type GuildBasedChannel,
+} from 'discord.js'
 import type { MaintenanceMode } from '../app/maintenanceMode.js'
+import type { TranslationSettings } from '../app/translationSettings.js'
 import type { WikiLibrary, WikiLibraryStatus } from '../app/wikiLibrary.js'
 import type { RankedWikiResult } from '../search/types.js'
 import { isWikiId } from '../wiki/products.js'
+import { TRANSLATABLE_CHANNELS } from './commands.js'
 import { discordTimestamp } from './format.js'
 
 function formatScore(value: number | null): string {
@@ -22,7 +29,47 @@ function wikiStatusLine({ wiki, ...status }: WikiLibraryStatus): string {
     + `refreshed ${discordTimestamp(status.refreshedAt, 'R')}`
 }
 
+const TRANSLATION_PERMISSIONS = [
+  ['View Channel', PermissionFlagsBits.ViewChannel],
+  ['Read Message History', PermissionFlagsBits.ReadMessageHistory],
+  ['Manage Webhooks', PermissionFlagsBits.ManageWebhooks],
+] as const
+
+async function translateText(
+  interaction: ChatInputCommandInteraction<'cached'>,
+  settings: TranslationSettings | null,
+): Promise<string> {
+  if (!settings) return 'Translation isn’t set up on this bot. It needs `TRANSLATION_MODEL_URL`.'
+  const here = interaction.channel?.isThread() ? interaction.channel.parent : interaction.channel
+  const channel: GuildBasedChannel | null = interaction.options.getChannel('channel') ?? here
+  if (!channel || !TRANSLATABLE_CHANNELS.some((type) => type === channel.type)) {
+    return 'I can’t translate in that kind of channel.'
+  }
+  if (interaction.options.getString('state', true) === 'off') {
+    await settings.set(channel.id, false)
+    return `Automatic translation is off in <#${channel.id}>.`
+  }
+  const granted = channel.permissionsFor(interaction.client.user)
+  const missing = TRANSLATION_PERMISSIONS.filter(([, permission]) => !granted?.has(permission))
+  if (missing.length > 0) {
+    return `I need ${missing.map(([name]) => `**${name}**`).join(' and ')} in <#${channel.id}> first.`
+  }
+  await settings.set(channel.id, true)
+  return `Automatic translation is on in <#${channel.id}> and its threads.`
+}
+
+function translationStatusLine(
+  interaction: ChatInputCommandInteraction<'cached'>,
+  settings: TranslationSettings | null,
+): string {
+  if (!settings) return '**Translation:** not set up'
+  const channels = [...settings.channels].filter((id) => interaction.guild.channels.cache.has(id))
+  return `**Translation:** ${channels.map((id) => `<#${id}>`).join(', ') || 'off in every channel'}`
+}
+
 async function statusText(
+  interaction: ChatInputCommandInteraction<'cached'>,
+  settings: TranslationSettings | null,
   library: WikiLibrary,
   maintenance: MaintenanceMode,
   startedAt: Date,
@@ -31,6 +78,7 @@ async function statusText(
   const lines = [
     `**Public Wiki searches:** ${pause.paused ? 'Paused' : 'Active'}`,
     ...library.status().map(wikiStatusLine),
+    translationStatusLine(interaction, settings),
     `**Bot started:** ${discordTimestamp(startedAt, 'R')}`,
   ]
   if (pause.paused) {
@@ -90,9 +138,10 @@ export async function runAdminCommand(
   interaction: ChatInputCommandInteraction,
   library: WikiLibrary,
   maintenance: MaintenanceMode,
+  settings: TranslationSettings | null,
   startedAt: Date,
 ): Promise<void> {
-  if (!interaction.inGuild() || !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+  if (!interaction.inCachedGuild() || !interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
     await interaction.reply({
       content: 'You need **Manage Server** to use my admin commands.',
       flags: MessageFlags.Ephemeral,
@@ -106,7 +155,7 @@ export async function runAdminCommand(
   try {
     switch (subcommand) {
       case 'status':
-        content = await statusText(library, maintenance, startedAt)
+        content = await statusText(interaction, settings, library, maintenance, startedAt)
         break
       case 'refresh':
         await library.refresh(true)
@@ -114,6 +163,9 @@ export async function runAdminCommand(
         break
       case 'inspect':
         content = await inspectText(interaction, library)
+        break
+      case 'translate':
+        content = await translateText(interaction, settings)
         break
       case 'pause':
         content = await pauseText(interaction, maintenance)

@@ -3,6 +3,7 @@ import {
   Events,
   GatewayIntentBits,
   MessageFlags,
+  Partials,
   type ChatInputCommandInteraction,
   type Message,
   type MessageContextMenuCommandInteraction,
@@ -12,11 +13,12 @@ import type { WikiLibrary } from '../app/wikiLibrary.js'
 import type { BotConfig } from '../config.js'
 import { isWikiId, type WikiId } from '../wiki/products.js'
 import { runAdminCommand } from './adminCommand.js'
-import { ADMIN_COMMAND, WIKI_COMMAND, WIKI_MESSAGE_COMMAND } from './commands.js'
+import { ADMIN_COMMAND, TRANSLATE_COMMAND, WIKI_COMMAND, WIKI_MESSAGE_COMMAND } from './commands.js'
 import { discordTimestamp } from './format.js'
 import { queryFromMention } from './mention.js'
 import { personalityLines } from './personality.js'
 import { renderWikiResponse } from './renderResponse.js'
+import type { DiscordTranslation } from './translation.js'
 
 function maintenanceMessage(status: MaintenanceStatus): string {
   let message = 'Wiki searches are taking a quick maintenance break.'
@@ -107,20 +109,44 @@ export async function startDiscordBot(
   config: BotConfig,
   library: WikiLibrary,
   maintenance: MaintenanceMode,
+  translation: DiscordTranslation | null,
 ): Promise<Client> {
   const startedAt = new Date()
   const client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages],
+    intents: [
+      GatewayIntentBits.Guilds,
+      GatewayIntentBits.GuildMessages,
+      // Privileged. Only translation reads messages that don't mention the bot.
+      ...(translation ? [GatewayIntentBits.MessageContent] : []),
+    ],
+    // Without these, edits and deletions of older messages are never reported.
+    partials: translation ? [Partials.Message] : [],
   })
 
   client.once(Events.ClientReady, (readyClient) => {
     console.info(`Discord connected as ${readyClient.user.tag}.`)
+    translation?.listen(readyClient)
   })
   client.on(Events.Error, (error) => console.error('Discord client error.', error))
 
   client.on(Events.InteractionCreate, (interaction) => {
     if (interaction.isChatInputCommand() && interaction.commandName === ADMIN_COMMAND) {
-      inBackground(runAdminCommand(interaction, library, maintenance, startedAt), 'Admin command')
+      inBackground(
+        runAdminCommand(interaction, library, maintenance, translation?.settings ?? null, startedAt),
+        'Admin command',
+      )
+      return
+    }
+
+    if (interaction.isMessageContextMenuCommand() && interaction.commandName === TRANSLATE_COMMAND) {
+      inBackground(
+        translation
+          ? translation.translateFor(interaction)
+          : interaction.reply({
+            content: 'Translation isn’t set up on this bot.', flags: MessageFlags.Ephemeral,
+          }).then(() => undefined),
+        'Translate command',
+      )
       return
     }
 

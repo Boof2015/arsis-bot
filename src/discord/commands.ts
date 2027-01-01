@@ -1,7 +1,9 @@
 import {
   ApplicationCommandType,
+  ChannelType,
   ContextMenuCommandBuilder,
   InteractionContextType,
+  Locale,
   PermissionFlagsBits,
   SlashCommandBuilder,
 } from 'discord.js'
@@ -9,7 +11,38 @@ import { WIKI_PRODUCTS } from '../wiki/products.js'
 
 export const WIKI_COMMAND = 'wiki'
 export const WIKI_MESSAGE_COMMAND = 'Search the Wikis'
+export const TRANSLATE_COMMAND = 'Translate'
 export const ADMIN_COMMAND = 'arsis'
+
+/** For the people who need it most, the menu should be readable too. */
+const TRANSLATE_NAMES = {
+  [Locale.ChineseCN]: '翻译',
+  [Locale.ChineseTW]: '翻譯',
+  [Locale.Dutch]: 'Vertalen',
+  [Locale.French]: 'Traduire',
+  [Locale.German]: 'Übersetzen',
+  [Locale.Indonesian]: 'Terjemahkan',
+  [Locale.Italian]: 'Traduci',
+  [Locale.Japanese]: '翻訳',
+  [Locale.Korean]: '번역',
+  [Locale.Polish]: 'Przetłumacz',
+  [Locale.PortugueseBR]: 'Traduzir',
+  [Locale.Russian]: 'Перевести',
+  [Locale.SpanishES]: 'Traducir',
+  [Locale.SpanishLATAM]: 'Traducir',
+  [Locale.Swedish]: 'Översätt',
+  [Locale.Turkish]: 'Çevir',
+  [Locale.Ukrainian]: 'Перекласти',
+  [Locale.Vietnamese]: 'Dịch',
+}
+
+/** Channels that can have a webhook. Threads follow the channel they are in. */
+export const TRANSLATABLE_CHANNELS = [
+  ChannelType.GuildText,
+  ChannelType.GuildAnnouncement,
+  ChannelType.GuildForum,
+  ChannelType.GuildVoice,
+] as const
 
 function wikiCommand() {
   const command = new SlashCommandBuilder()
@@ -55,6 +88,18 @@ function adminCommand() {
         .setDescription('Search only this Wiki, as /wiki does. Otherwise, as a mention does')
         .addChoices(...WIKI_PRODUCTS.map(({ id, name }) => ({ name, value: id })))))
     .addSubcommand((command) => command
+      .setName('translate')
+      .setDescription('Turn automatic translation on or off in a channel')
+      .addStringOption((option) => option
+        .setName('state')
+        .setDescription('On or off')
+        .setRequired(true)
+        .addChoices({ name: 'on', value: 'on' }, { name: 'off', value: 'off' }))
+      .addChannelOption((option) => option
+        .setName('channel')
+        .setDescription('This channel, unless you pick another')
+        .addChannelTypes(...TRANSLATABLE_CHANNELS)))
+    .addSubcommand((command) => command
       .setName('pause')
       .setDescription('Temporarily stop public Wiki searches')
       .addIntegerOption((option) => option
@@ -73,6 +118,10 @@ function adminCommand() {
 
 export function createCommandDefinitions() {
   return [
+    new ContextMenuCommandBuilder()
+      .setName(TRANSLATE_COMMAND)
+      .setNameLocalizations(TRANSLATE_NAMES)
+      .setType(ApplicationCommandType.Message),
     wikiCommand(),
     new ContextMenuCommandBuilder()
       .setName(WIKI_MESSAGE_COMMAND)

@@ -28,6 +28,8 @@ async function libraryWith(
     modelCacheDirectory: join(directory, 'models'),
     embeddingCacheDirectory: join(directory, 'embeddings'),
     botStateFile: join(directory, 'state.json'),
+    translationModelUrl: null,
+    translationSettingsFile: join(directory, 'translation.json'),
   }
   return { library: new WikiLibrary(config), directory }
 }

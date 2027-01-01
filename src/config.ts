@@ -12,6 +12,9 @@ export interface BotConfig {
   modelCacheDirectory: string
   embeddingCacheDirectory: string
   botStateFile: string
+  /** Where llama-server runs. Null turns translation off. */
+  translationModelUrl: string | null
+  translationSettingsFile: string
 }
 
 function booleanFromEnvironment(name: string, fallback: boolean): boolean {
@@ -65,5 +68,9 @@ export function loadConfig(options: { requireDiscord?: boolean } = {}): BotConfi
     modelCacheDirectory: pathFromEnvironment('MODEL_CACHE_DIRECTORY', './data/model-cache'),
     embeddingCacheDirectory: pathFromEnvironment('EMBEDDING_CACHE_DIRECTORY', './data/embeddings'),
     botStateFile: pathFromEnvironment('BOT_STATE_FILE', './data/bot-state.json'),
+    translationModelUrl: process.env.TRANSLATION_MODEL_URL?.trim() || null,
+    translationSettingsFile: pathFromEnvironment(
+      'TRANSLATION_SETTINGS_FILE', './data/translation.json',
+    ),
   }
 }

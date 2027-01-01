@@ -29,7 +29,7 @@ test('limits /arsis to servers and to members who can manage them', () => {
   assert.deepEqual(command.contexts, [InteractionContextType.Guild])
   assert.deepEqual(
     command.options?.map(({ name }) => name),
-    ['status', 'refresh', 'inspect', 'pause', 'resume'],
+    ['status', 'refresh', 'inspect', 'translate', 'pause', 'resume'],
   )
 })
 
