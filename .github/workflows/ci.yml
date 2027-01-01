@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type-check and run unit tests
+        run: npm test
+      - name: Audit production dependencies
+        # Transformers.js reports high-severity advisories in image and ZIP code
+        # this bot doesn't use, so only critical ones block.
+        run: npm audit --omit=dev --audit-level=critical
+
+  retrieval:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        wiki: [astra, prism]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check out the current Wikis
+        run: |
+          git clone --depth=1 https://github.com/Boof2015/astra.wiki.git data/wikis/astra
+          git clone --depth=1 https://github.com/Boof2015/prism.wiki.git data/wikis/prism
+      - name: Run the keyword retrieval suite
+        run: npm run evaluate -- --wiki=${{ matrix.wiki }}

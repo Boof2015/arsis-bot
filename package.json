@@ -1,0 +1,43 @@
+{
+  "name": "arsis-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Discord bot for the Astra and Prism wikis, and for translating conversations into English",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build --silent && node --test dist/test/**/*.test.js",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/src/index.js",
+    "commands:register": "npm run build --silent && node dist/src/discord/registerCommands.js",
+    "search": "npm run build --silent && node dist/src/cli/search.js",
+    "evaluate": "npm run build --silent && node dist/src/cli/evaluate.js"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "4.2.0",
+    "discord.js": "14.27.0",
+    "github-slugger": "2.0.0",
+    "mdast-util-to-string": "4.0.0",
+    "remark-gfm": "4.0.1",
+    "remark-parse": "11.0.0",
+    "unified": "11.0.5",
+    "yaml": "2.9.0"
+  },
+  "devDependencies": {
+    "@types/mdast": "4.0.4",
+    "@types/node": "26.1.2",
+    "tsx": "4.23.5",
+    "typescript": "7.0.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.1": true,
+    "fsevents": false,
+    "onnxruntime-node@1.24.3": true,
+    "protobufjs@7.6.5": true,
+    "sharp@0.34.5": true
+  }
+}
