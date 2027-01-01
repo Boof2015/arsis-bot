@@ -20,7 +20,7 @@ Use `/arsis translate` to turn a channel on or off. Every channel starts off. Th
 
 ### How it works
 
-Two small detectors judge the language. When they disagree, which is mostly on slang, Gemma 4 E2B picks between their guesses. Gemma then translates, one message at a time, and everything runs on the bot's own server. Mentions, links, emoji and code are swapped for short markers first, so the model can't change them.
+Two small detectors judge the language. When they disagree, which is mostly on slang, Gemma 4 E2B picks between their guesses. Messages of a word or two can look like several languages, so for those it's also told which language the writer last used besides English. That's remembered for a day, in memory only. Gemma then translates, one message at a time, and everything runs on the bot's own server. Mentions, links, emoji and code are swapped for short markers first, so the model can't change them.
 
 If a channel moves faster than the model, automatic translations that have waited a minute are skipped. Message text is never saved to disk. Recent translations are kept in memory until the bot restarts.
 

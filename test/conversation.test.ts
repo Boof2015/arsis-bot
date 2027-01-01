@@ -18,7 +18,7 @@ const translator: Translator = {
 }
 
 function message(text: string, repliedTo: string | null = null): ChatMessage {
-  return { id: '1', text, repliedText: async () => repliedTo }
+  return { id: '1', text, replied: async () => (repliedTo ? { text: repliedTo } : null) }
 }
 
 class Post implements TranslationPost {
@@ -146,4 +146,16 @@ test('never passes off an answer in the wrong script as a translation', async ()
   assert.equal(await answering('哈哈').translate('haha yes', 'en', 'zh-TW'), '哈哈')
   assert.equal(await answering('mdr j’en peux plus').translate(source, 'en', 'fr'), 'mdr j’en peux plus')
   assert.equal(await answering('Radiohead').translate('Radiohead', 'en', 'ja'), null)
+})
+
+test('tells the detector who wrote the message and who wrote the one being answered', async () => {
+  const asked: Array<[string, string | undefined]> = []
+  const noting = {
+    detect: async (text: string, writer?: string) => { asked.push([text, writer]); return 'pl' },
+  }
+  await new ConversationTranslator(noting, translator).created(
+    { id: '1', text: 'siema', writer: 'xokix', replied: async () => ({ text: 'spoko', writer: 'yukiro' }) },
+    new Post(),
+  )
+  assert.deepEqual(asked, [['siema', 'xokix'], ['spoko', 'yukiro']])
 })

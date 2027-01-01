@@ -2,11 +2,16 @@ import type { LanguageDetector } from './detect.js'
 import { ENGLISH, type LanguageCode } from './languages.js'
 import type { Translator } from './translator.js'
 
-export interface ChatMessage {
-  id: string
+export interface WrittenText {
   text: string
-  /** The text this replies to. For a reply to a translation, the text that was translated. */
-  repliedText(): Promise<string | null>
+  /** Who wrote it, when that's known. */
+  writer?: string
+}
+
+export interface ChatMessage extends WrittenText {
+  id: string
+  /** What this replies to. For a reply to a translation, the message that was translated. */
+  replied(): Promise<WrittenText | null>
 }
 
 export interface TranslatedText {
@@ -39,8 +44,8 @@ export class ConversationTranslator {
 
   async #targets(message: ChatMessage, from: LanguageCode): Promise<LanguageCode[]> {
     const targets = from === ENGLISH ? [] : [ENGLISH]
-    const replied = await message.repliedText()
-    const repliedLanguage = replied ? await this.detector.detect(replied) : null
+    const replied = await message.replied()
+    const repliedLanguage = replied ? await this.detector.detect(replied.text, replied.writer) : null
     if (repliedLanguage && repliedLanguage !== ENGLISH && repliedLanguage !== from) {
       targets.push(repliedLanguage)
     }
@@ -48,7 +53,7 @@ export class ConversationTranslator {
   }
 
   async #translations(message: ChatMessage, isCurrent: () => boolean): Promise<TranslatedText[]> {
-    const from = await this.detector.detect(message.text)
+    const from = await this.detector.detect(message.text, message.writer)
     if (!from) return []
     const translations: TranslatedText[] = []
     for (const to of await this.#targets(message, from)) {

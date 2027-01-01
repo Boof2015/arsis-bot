@@ -1,0 +1,35 @@
+# Messages of a word or two, for `npm run evaluate:languages`. Each writer first sends the
+# `usual` sentence, so the detector knows what else they write in. The English ones are
+# spread over the same writers, and many are also words in another language on purpose.
+writers:
+  pl:
+    usual: "nie wiem dlaczego to dzisiaj nie działa"
+    short: ["no dobra", "co tam", "spoko", "nara", "o kurde", "daj spokoj", "ale jaja", "zaraz wracam", "masz racje", "jak to", "bober kurwa", "Ja ci dam bajo jajo", "o to fajnie", "Nieee", "dobranoc", "ja pierdole", "no i git", "sam jestes", "czesc", "gdzie jestes", "nie wiem", "dobra ide spac", "o matko", "no wlasnie", "ja tez", "zajebiste", "co robisz"]
+  es:
+    usual: "no sé por qué hoy no funciona esto"
+    short: ["que va", "vale tio", "ni idea", "hasta luego", "dale", "no mames", "claro que si", "jaja que malo", "una pregunta", "listo", "buenas", "me muero", "por que", "me da igual", "que risa", "ya voy", "nadie sabe", "jolin", "buen tema"]
+  pt:
+    usual: "não sei por que isso não funciona hoje"
+    short: ["tudo bem", "nossa", "que isso", "ta bom", "to indo", "boa noite", "valeu", "nem sei", "que merda", "fala ai", "sim", "caramba", "cara", "muito bom", "ja volto", "eu tambem", "nada a ver", "partiu", "que horas"]
+  fr:
+    usual: "je ne sais pas pourquoi ça ne marche pas aujourd'hui"
+    short: ["ouais", "jsp", "pas mal", "t ou", "ca va", "bien vu", "laisse tomber", "trop fort", "a demain", "ptn", "du coup", "grave", "tant pis", "je sais pas", "arrete", "c nul", "bonne nuit", "tkt", "on y va"]
+  de:
+    usual: "ich weiß nicht warum das heute nicht funktioniert"
+    short: ["na gut", "keine ahnung", "genau", "was los", "bis morgen", "echt jetzt", "ach so", "krass", "digga was", "passt schon", "guten morgen", "nee", "weiss nicht", "ja klar", "alter", "bin gleich da", "schade", "lass mal", "nicht schlecht"]
+  it:
+    usual: "non so perché oggi non funziona niente"
+    short: ["ma dai", "va bene", "che palle", "boh", "a domani", "figurati", "dai raga", "non so", "bello", "ci sta", "che ridere", "anche io", "dove sei", "madonna", "buonanotte", "ho capito", "magari"]
+  nl:
+    usual: "ik weet niet waarom dit vandaag niet werkt"
+    short: ["doe normaal", "lekker bezig", "geen idee", "ja hoor", "tot morgen", "wat dan", "gast", "prima", "nou ja", "echt niet", "weet ik niet", "ik ook", "mooi man", "hoezo", "slaap lekker", "kom op", "jammer"]
+  tr:
+    usual: "bugün neden çalışmadığını bilmiyorum arkadaşlar"
+    short: ["tamam", "ne oldu", "yok ya", "iyi geceler", "aynen", "nasilsin", "hadi be", "bilmiyorum", "kanka", "olur", "bende", "neden", "harika", "geliyorum", "cok iyi", "sus", "peki"]
+  sv:
+    usual: "jag vet inte varför det inte fungerar idag"
+    short: ["vad händer", "jag vet inte", "god natt", "precis", "hur då", "kul", "fy fan", "ses imorgon", "jag med", "varför", "skitbra", "vänta lite", "tack", "snyggt", "ingen aning"]
+  cs:
+    usual: "nevím proč to dneska vůbec nefunguje"
+    short: ["dobry den", "nevim", "to jo", "dik", "jasne", "ty vole", "co je", "uz jdu", "ja taky", "kde jsi", "to je jedno", "dobrou noc", "hele", "super vec", "proc"]
+english: ["nice", "ok cool", "sure", "no", "yeah well", "damn", "interesting", "its funny lol", "same here", "nah", "go on", "me too", "late", "on it", "so cool", "dude", "lets go", "hi", "sup", "wait", "no problem", "good one", "im dead", "a bit", "sent", "in a sec", "come on", "not bad", "beaver", "oh no", "sad", "true", "fine", "to be fair", "pan", "dam", "most", "brat", "list", "ten", "one more", "bajo", "as if", "hot take", "stop", "bro what", "test", "ping", "my bad", "ill update in a sec", "thats sick", "old", "super", "fair point", "help", "war", "die", "gift", "me", "salt", "cool", "why", "what", "yes please", "got it", "thanks man", "haha true", "not really", "see ya", "good night", "for real", "wow", "it works", "love it", "ew", "bet", "cap", "no cap", "ask him", "i see", "who", "same", "lmk", "nvm", "tbf", "all good", "we up", "so good", "ok then", "pop", "era", "mix", "solo", "bass", "tak", "sale", "pay", "on top", "a lot", "its late", "do it", "hear me out", "more like it", "my man", "big if true", "pls", "gn", "what is that", "as well", "hello there"]

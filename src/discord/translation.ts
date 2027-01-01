@@ -8,7 +8,7 @@ import {
   type PartialMessage,
 } from 'discord.js'
 import type { TranslationSettings } from '../app/translationSettings.js'
-import { ConversationTranslator, type ChatMessage } from '../translation/conversation.js'
+import { ConversationTranslator, type ChatMessage, type WrittenText } from '../translation/conversation.js'
 import type { LanguageDetector } from '../translation/detect.js'
 import { languageFromLocale, nativeLanguageName } from '../translation/languages.js'
 import { ExpiredError, QueueFullError } from '../translation/queue.js'
@@ -21,20 +21,20 @@ import {
 const MAXIMUM_TEXT_LENGTH = 2_000
 
 /** What someone wrote or said, or for a translation post, what it translates. */
-async function writtenText(message: Message, posts: TranslationPosts): Promise<string | null> {
+async function written(message: Message, posts: TranslationPosts): Promise<WrittenText | null> {
   const spoken = posts.spokenWords(message.id)
-  if (spoken) return spoken
+  if (spoken) return { text: spoken }
   const originalId = isTranslationPost(message) ? translatedMessageId(message.content) : null
-  if (!originalId) return message.content || null
-  return (await message.channel.messages.fetch(originalId)).content || null
+  const original = originalId ? await message.channel.messages.fetch(originalId) : message
+  return original.content ? { text: original.content, writer: original.author.id } : null
 }
 
-async function repliedText(message: Message, posts: TranslationPosts): Promise<string | null> {
+async function repliedTo(message: Message, posts: TranslationPosts): Promise<WrittenText | null> {
   if (message.type !== MessageType.Reply) return null
   try {
     const replied = await message.fetchReference()
     if (replied.author.bot && !isTranslationPost(replied) && !posts.spokenWords(replied.id)) return null
-    return await writtenText(replied, posts)
+    return await written(replied, posts)
   } catch {
     // Deleted, or out of reach. The reply itself can still be translated.
     return null
@@ -42,7 +42,12 @@ async function repliedText(message: Message, posts: TranslationPosts): Promise<s
 }
 
 function chatMessage(message: Message, posts: TranslationPosts): ChatMessage {
-  return { id: message.id, text: message.content, repliedText: () => repliedText(message, posts) }
+  return {
+    id: message.id,
+    text: message.content,
+    writer: message.author.id,
+    replied: () => repliedTo(message, posts),
+  }
 }
 
 export class DiscordTranslation {
@@ -118,9 +123,10 @@ export class DiscordTranslation {
   ): Promise<string> {
     try {
       const message = interaction.targetMessage
-      const text = await writtenText(message, this.posts)
-        ?? message.embeds.flatMap(({ title, description }) => [title, description]).filter(Boolean).join('\n')
-      const from = text ? await this.detector.detect(text) : null
+      const { text, writer } = await written(message, this.posts) ?? {
+        text: message.embeds.flatMap(({ title, description }) => [title, description]).filter(Boolean).join('\n'),
+      }
+      const from = text ? await this.detector.detect(text, writer) : null
       if (!from) return 'There’s nothing to translate in that message.'
       const translated = from === language
         ? null

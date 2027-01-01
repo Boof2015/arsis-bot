@@ -61,7 +61,7 @@ test('English questions rarely need the model and are never called foreign witho
 })
 
 test('skips laughter however it’s spelled, but not words that look like it', async () => {
-  const detector = new CascadeDetector(async () => ({ eld: ['de'], fasttext: 'de' }), {
+  const detector = new CascadeDetector(async () => ({ eld: ['de'], fasttext: 'de', sureness: 1 }), {
     complete: async () => { throw new Error('the model isn’t needed') },
   })
   for (const laugh of [
@@ -70,4 +70,41 @@ test('skips laughter however it’s spelled, but not words that look like it', a
   for (const [words, language] of [['はは', 'ja'], ['母はどこ?', 'ja'], ['하지마', 'ko'], ['Hallo', 'de']] as const) {
     assert.equal(await detector.detect(words), language, words)
   }
+})
+
+test('tells the model what someone usually writes in, but only when a short message is a toss-up', async () => {
+  const arbiter = new Arbiter('pl')
+  let time = 0
+  const detector = new CascadeDetector(guess, arbiter, undefined, () => time)
+  const hint = /other messages were in Polish/
+
+  // Both detectors take this joke for Spanish, and nothing is known about the writer yet.
+  assert.equal(await detector.detect('Bajo jajo', 'yukiro'), 'es')
+  assert.equal(await detector.detect('Nie ten język', 'yukiro'), 'pl')
+  assert.equal(arbiter.requests.length, 0)
+
+  assert.equal(await detector.detect('Bajo jajo', 'yukiro'), 'pl')
+  assert.match(arbiter.requests[0]!.user, hint)
+  assert.ok(arbiter.requests[0]!.choices?.includes('pl'))
+
+  // Obvious messages stay what they are, whatever the writer's other language is.
+  assert.equal(await detector.detect('anyone tried the beta yet?', 'yukiro'), 'en')
+  assert.equal(arbiter.requests.length, 1)
+
+  // Other people aren't affected, and neither is anyone after a day.
+  assert.equal(await detector.detect('Bajo jajo', 'someone else'), 'es')
+  assert.equal(await detector.detect('Bajo jajo'), 'es')
+  time = 25 * 60 * 60 * 1_000
+  assert.equal(await detector.detect('Bajo jajo', 'yukiro'), 'es')
+  assert.equal(arbiter.requests.length, 1)
+})
+
+test('never learns what someone writes in from a word or two', async () => {
+  const arbiter = new Arbiter('en')
+  const detector = new CascadeDetector(async (words) => (words === 'im dead'
+    ? { eld: ['de'], fasttext: 'de', sureness: 0.99 }
+    : { eld: ['es'], fasttext: 'es', sureness: 0.5 }), arbiter)
+  assert.equal(await detector.detect('im dead', 'boof'), 'de')
+  assert.equal(await detector.detect('bajo', 'boof'), 'es')
+  assert.equal(arbiter.requests.length, 0)
 })
